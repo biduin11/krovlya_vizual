@@ -261,9 +261,9 @@
   .roof-item-status { color: var(--muted); font-size: 12px; }
   .hint { margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 
-  #fence-styles { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
-  #fence-styles button:first-child { grid-column: 1/-1; text-align: left; padding-left: 10px; }
-  #fence-styles button:not(:first-child) {
+  #fence-styles, #fence-patterns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #fence-styles button:first-child, #fence-patterns button:first-child { grid-column: 1/-1; text-align: left; padding-left: 10px; }
+  #fence-styles button:not(:first-child), #fence-patterns button:not(:first-child) {
     display: grid; grid-template-rows: 33px auto; align-items: center; gap: 6px;
     min-height: 75px; padding: 7px; text-align: left;
   }
@@ -277,6 +277,7 @@
   .fence-sample--siding { background: repeating-linear-gradient(0deg,#584336 0 1px,#795d48 2px,#a6886d 7px 8px); }
   .fence-sample--louver { background: repeating-linear-gradient(0deg,#4e3c30 0 2px,#80604a 3px 5px,#b09377 6px 7px); }
   #fence-dimensions { margin-top: 14px; }
+  #fence-pattern-status:not(:empty) { margin-top: 6px; color: var(--muted); font-size: 12px; }
   #envtoggles { margin-top: 7px; }
 
   @media (hover:hover) {
@@ -466,7 +467,10 @@
               <div id="fence-dimensions"></div>
               <h3 id="fence-posts-heading">Столбы</h3>
               <div class="seg" id="fence-posts" role="group" aria-labelledby="fence-posts-heading"></div>
-              <h3>Цвет забора <span id="fence-ral-name"></span></h3>
+              <h3 id="fence-patterns-heading">Рисунок заполнения</h3>
+              <div class="seg" id="fence-patterns" role="group" aria-labelledby="fence-patterns-heading"></div>
+              <p id="fence-pattern-status" role="status"></p>
+              <h3><span id="fence-color-label">Цвет забора</span> <span id="fence-ral-name"></span></h3>
               <div class="sw" id="fence-colors" role="group" aria-label="Цвет забора RAL"></div>
             </div>
           </section>
@@ -490,7 +494,7 @@ const { OrbitControls } = await import('three/addons/controls/OrbitControls.js')
 const S = { type:'gable', mat:'tile', coat:'gloss', ral:'8017', W:8, L:10, H:3.2, A:30, O:0.5,
             facade:0, plinth:0, frames:0, trims:true, snow:true, gutter:true, trees:true, hour:15.5,
             skyN:1, skyPos:0.5, skylights:{}, gutCol:'roof', ridgeStyle:'round', falzPan:'plain', ventN:0, vents:{}, slopeWindows:null, slopeVents:null,
-            fence:'none', fencePost:'metal', fenceRal:'8017', fenceHeight:1.9, bayFaces:[], slopeDormers:[] };
+            fence:'none', fencePost:'metal', fencePattern:'solid', fenceRal:'8017', fenceHeight:1.9, bayFaces:[], slopeDormers:[] };
 
 const TYPES = [
   { id:'shed',    name:'Односкатная', n:1, icon:'<rect x="9" y="15" width="24" height="13" fill="#d8d2c6"/><path d="M5 17 L37 5 L37 9 L5 21Z" fill="#45322E"/>' },
@@ -553,6 +557,13 @@ const SLIDERS = [
 ];
 
 /* configuration helpers */
+const FENCE_PATTERNS = [
+  ['solid','Однотонный RAL'],
+  ['01-green-grass','Зелёная трава'],
+  ['02-weathered-print','Серо-коричневый рисунок'],
+  ['03-silver-slate','Серебристый камень'],
+  ['04-beige-stone','Бежевый камень']
+];
 const FENCE_HEIGHT_RANGE = {min:1,max:3,step:0.05};
 
 function encodeConfiguration(state, camera){
@@ -567,6 +578,7 @@ function decodeConfiguration(encoded){
     const enums = {type:['shed','gable','hip','pyramid','gambrel'],mat:['tile','cascade','bavaria','finnera','c21','prof','falz','falznastil'],coat:['gloss','pural','matt'],ridgeStyle:['round','rect'],falzPan:['plain','ribs','narrow','wide'],ral:['3005','3009','3011','8017','8019','8004','6005','6020','5005','7024','7004','9005','1014','9003'],gutCol:['roof','9003','8017','7024'],
       fence:['none','corrugated','falznastil','picket','siding','louver'],fencePost:['metal','stone']};
     enums.fenceRal = enums.ral;
+    enums.fencePattern = FENCE_PATTERNS.map(([id]) => id);
     const ranges = {W:[5,14],L:[5,18],H:[2.6,7],A:[10,55],O:[.2,.9],facade:[0,FACADE.length-1],plinth:[0,3],frames:[0,2],hour:[6.5,19.5],skyN:[0,3],ventN:[0,6],skyPos:[.2,.8],
       fenceHeight:[FENCE_HEIGHT_RANGE.min,FENCE_HEIGHT_RANGE.max]};
     for(const [key,value] of Object.entries(data.state)){
@@ -1126,6 +1138,50 @@ const fenceStoneMat = new THREE.MeshStandardMaterial({ color:'#B6A68C', roughnes
 setWallPattern(fenceStoneMat, {value:2});
 const fenceMetalMat = new THREE.MeshStandardMaterial({ color:'#3D4143', roughness:.58, metalness:.28 });
 const fencePanelMat = new THREE.MeshStandardMaterial({ color:'#79604E', roughness:.46, metalness:.27 });
+const fencePrintSize = 1.55;
+const fenceTextureLoader = new THREE.TextureLoader();
+const fenceTextures = new Map();
+const fencePatternStatus = document.getElementById('fence-pattern-status');
+const fenceTextureUrl = id => (location.protocol === 'file:' ? '../public' : '') + '/fence/' + id + '.webp';
+fencePanelMat.onBeforeCompile = shader => {
+  // Slats and louvers share geometry. Project their print in fence coordinates after instancing.
+  shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
+    #include <uv_vertex>
+    #if defined(USE_MAP) && defined(USE_INSTANCING)
+      vec3 fencePoint = (instanceMatrix * vec4(position, 1.0)).xyz;
+      vec3 fenceTangent = normalize(instanceMatrix[0].xyz);
+      vMapUv = vec2(dot(fencePoint, fenceTangent), fencePoint.y) / ${fencePrintSize.toFixed(2)};
+    #endif
+  `);
+};
+
+function updateFencePattern(){
+  const printId = S.fence === 'none' || S.fencePattern === 'solid' ? null : S.fencePattern;
+  if(printId && !fenceTextures.has(printId)){
+    fenceTextures.set(printId, {texture:null});
+    fenceTextureLoader.load(fenceTextureUrl(printId), texture => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      fenceTextures.set(printId, {texture});
+      if(S.fence !== 'none' && S.fencePattern === printId) updateFencePattern();
+    }, undefined, () => {
+      fenceTextures.set(printId, {texture:null, failed:true});
+      if(S.fence !== 'none' && S.fencePattern === printId) updateFencePattern();
+    });
+  }
+  const entry = fenceTextures.get(printId);
+  const texture = entry?.texture ?? null;
+  if(Boolean(fencePanelMat.map) !== Boolean(texture)) fencePanelMat.needsUpdate = true;
+  fencePanelMat.map = texture;
+  fencePanelMat.color.set(texture ? '#ffffff' : fenceMetalMat.color);
+  fencePanelMat.roughness = texture ? .62 : .46;
+  fencePanelMat.metalness = texture ? .08 : .27;
+  document.getElementById('fence-color-label').textContent = texture ? 'Цвет каркаса' : 'Цвет забора';
+  fencePatternStatus.textContent = entry?.failed ? 'Рисунок не загрузился. Нажмите на образец ещё раз.'
+    : printId && !texture ? 'Загрузка рисунка…' : '';
+  needsRender = true;
+}
 
 const trimMat = new THREE.MeshStandardMaterial({ color:'#45322E', roughness:.3, metalness:.4 });
 const gutterMat = new THREE.MeshStandardMaterial({ color:'#45322E', roughness:.35, metalness:.35 });
@@ -1500,14 +1556,17 @@ function addSnowGuard(s,v,min,max){
   house.add(supports);
 }
 
-function sheetProfile(profile, a, b, across, material, {endShift = [0, 0], up = Y, group = house} = {}){
+function sheetProfile(profile, a, b, across, material, {endShift = [0, 0], up = Y, group = house, printSize = 0} = {}){
   const shape = new THREE.Shape(profile.map(([x,y]) => new THREE.Vector2(x,y)));
   const length = a.distanceTo(b);
   const g = new THREE.ExtrudeGeometry(shape, {depth:length, bevelEnabled:false});
   const position = g.getAttribute('position');
+  const uv = g.getAttribute('uv');
+  const printOrigin = printSize ? a.dot(across) : 0;
   for(let i=0;i<position.count;i++){
     const x = position.getX(i), z = position.getZ(i);
     position.setZ(i, z + x*endShift[z > length/2 ? 1 : 0]);
+    if(printSize) uv.setXY(i, (printOrigin+x)/printSize, (a.y+z)/printSize);
   }
   const along = b.clone().sub(a).normalize();
   g.applyMatrix4(new THREE.Matrix4().makeBasis(across, up, along).setPosition(a));
@@ -1962,7 +2021,7 @@ function buildFence(){
       }
       const back = front.slice().reverse().map(([x,z])=>[x,z+0.012]);
       sheetProfile([...front,...back],at(-width/2,bottom),at(-width/2,top),tan,fencePanelMat,
-        {up:out.clone().negate(),group:fenceGroup});
+        {up:out.clone().negate(),group:fenceGroup,printSize:fencePrintSize});
     } else if(S.fence === 'picket'){
       const usable = gate ? width-0.096 : width;
       for(const x of picketCenters(usable)){
@@ -2555,8 +2614,8 @@ function applyLook(){
   const r = RAL.find(r => r[0] === S.ral);
   roofMat.color.set(r[2]); trimMat.color.set(r[2]); roofBackingMat.color.set(r[2]);
   const fenceColor = RAL.find(color=>color[0]===S.fenceRal);
-  fencePanelMat.color.set(fenceColor[2]);
   fenceMetalMat.color.set(fenceColor[2]);
+  updateFencePattern();
   document.getElementById('fence-ral-name').textContent = `RAL ${fenceColor[0]} · ${fenceColor[1]}`;
   const c = COATS[S.coat];
   roofMat.roughness = trimMat.roughness = c.r;
@@ -2646,9 +2705,15 @@ segment(document.getElementById('fence-styles'), FENCE_STYLES, 'fence', ()=>{
   const enabled = S.fence !== 'none';
   const reframe = enabled && fenceOptions.hidden;
   fenceOptions.hidden = !enabled;
+  updateFencePattern();
   build();
   if(reframe) setView('overview');
 }, (id,label) => id==='none' ? label : `<span class="fence-sample fence-sample--${id}" aria-hidden="true"></span><span>${label}</span>`);
+segment(document.getElementById('fence-patterns'), FENCE_PATTERNS, 'fencePattern', ()=>{
+  if(fenceTextures.get(S.fencePattern)?.failed) fenceTextures.delete(S.fencePattern);
+  updateFencePattern();
+}, (id,label) => id==='solid' ? label :
+  `<span class="fence-sample" style="background: url('${fenceTextureUrl(id)}') center / cover" aria-hidden="true"></span><span>${label}</span>`);
 segment(document.getElementById('fence-posts'), [['metal','Металлические'],['stone','Каменные']], 'fencePost', build);
 
 const bayButtons = document.getElementById('bay-faces');
