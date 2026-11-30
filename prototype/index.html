@@ -1135,11 +1135,11 @@ const fenceStoneMat = new THREE.MeshStandardMaterial({ color:'#B6A68C', roughnes
 setWallPattern(fenceStoneMat, {value:2});
 const fenceMetalMat = new THREE.MeshStandardMaterial({ color:'#3D4143', roughness:.58, metalness:.28 });
 const fencePanelMat = new THREE.MeshStandardMaterial({ color:'#79604E', roughness:.46, metalness:.27 });
-const fencePrintSize = {width:0.40, height:0.30}; // метры на один повтор рисунка
+const fencePrintSize = {width:1, height:2}; // размер полного полотна в метрах
 const fenceTextureLoader = new THREE.TextureLoader();
 const fenceTextures = new Map();
 const fencePatternStatus = document.getElementById('fence-pattern-status');
-const fenceAssetUrl = file => (location.protocol === 'file:' ? '../public' : '') + '/fence/' + file;
+const fenceTextureUrl = id => (location.protocol === 'file:' ? '../public' : '') + '/fence/' + id + '-1x2m.webp';
 fencePanelMat.onBeforeCompile = shader => {
   // Slats and louvers share geometry. Project their print in fence coordinates after instancing.
   shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
@@ -1157,7 +1157,7 @@ function updateFencePattern(){
   const printId = S.fence === 'none' || S.fencePattern === 'solid' ? null : S.fencePattern;
   if(printId && !fenceTextures.has(printId)){
     fenceTextures.set(printId, {texture:null});
-    fenceTextureLoader.load(fenceAssetUrl(printId + '-repeat.webp'), texture => {
+    fenceTextureLoader.load(fenceTextureUrl(printId), texture => {
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
       texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -2711,7 +2711,7 @@ segment(document.getElementById('fence-patterns'), FENCE_PATTERNS, 'fencePattern
   if(fenceTextures.get(S.fencePattern)?.failed) fenceTextures.delete(S.fencePattern);
   updateFencePattern();
 }, (id,label) => id==='solid' ? label :
-  `<span class="fence-sample" style="background: url('${fenceAssetUrl(id + '-1x2m.webp')}') center / cover" aria-hidden="true"></span><span>${label}</span>`);
+  `<span class="fence-sample" style="background: url('${fenceTextureUrl(id)}') center / cover" aria-hidden="true"></span><span>${label}</span>`);
 segment(document.getElementById('fence-posts'), [['metal','Металлические'],['stone','Каменные']], 'fencePost', build);
 
 const bayButtons = document.getElementById('bay-faces');
