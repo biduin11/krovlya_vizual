@@ -43,6 +43,35 @@ test('roof dormer fits a wide slope and reserves room for nearby roof fixtures',
   assert.equal(context.overlapsDormer(s,[u+2.2,low],0.4,0.6),false);
   assert.equal(context.dormerLayout({...s,V:{x:0,y:0.17,z:0.98}}),null);
 });
+
+test('moving a roof fixture saves its position and respects slope limits and collisions', () => {
+  const slope = { uv: [[-5,0],[5,0],[5,5],[-5,5]] };
+  const skylight = { s:slope, frame:{}, lo:1, hi:4, point:[0,2], key:'1:0' };
+  const vent = { s:slope, lo:1, hi:4, point:[2,2], key:'1:0', slopeIndex:1 };
+  const state = { skylights:{}, vents:{} };
+  const rendered = [];
+  const context = vm.createContext({
+    THREE:{ MathUtils:{ clamp:(value,min,max)=>Math.max(min,Math.min(max,value)) } },
+    S:state, skylightMeshes:[skylight], roofVents:[vent],
+    placeSkylight:item=>rendered.push(item), placeVent:item=>rendered.push(item)
+  });
+  const ventRules = html.slice(html.indexOf('function overlapsVent('),html.indexOf('function findRoofVent('));
+  const movement = html.slice(html.indexOf('function moveRoofItem('),html.indexOf("canvas.addEventListener('pointermove'"));
+  vm.runInContext(spanSource + ventRules + movement, context);
+
+  assert.equal(context.moveRoofItem(skylight,0.1,2),true);
+  assert.equal(state.skylights['1:0'],skylight.point);
+  assert.equal(skylight.point[0],0.1);
+  assert.equal(context.moveRoofItem(skylight,1.9,2),false);
+  assert.equal(skylight.point[0],0.1);
+  assert.equal(context.moveRoofItem(skylight,-10,2),true);
+  assert.equal(skylight.point[0],-4.16);
+  assert.equal(context.moveRoofItem(skylight,-11,2),false);
+  assert.equal(context.moveRoofItem(vent,2,2.1),true);
+  assert.deepEqual(Array.from(state.vents['1:0']),[1,2,2.1]);
+  assert.deepEqual(rendered,[skylight,skylight,vent]);
+});
+
 for (const type of ['shed','gable','hip','pyramid','gambrel']) {
   test(`${type}: roof lift preserves shape and eave detection across parameter limits`, () => {
     for(const [W,L] of [[8,10],[14,5],[5,5],[14,18]]) for(const A of [10,30,55]) for(const O of [.2,.9]) {
