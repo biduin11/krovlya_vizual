@@ -51,7 +51,12 @@ test('email access protects the viewer and supports invitation, sign-in and revo
 
   await post('/api/access?route=login', { email: owner.toUpperCase() });
   assert.equal(messages.at(-1).email, owner);
-  assert.equal((await get('/confirm')).status, 200);
+  const confirmationPage = await get('/confirm');
+  assert.equal(confirmationPage.status, 200);
+  const confirmationHtml = await confirmationPage.text();
+  assert.match(confirmationHtml, /Ссылка для входа неполная или повреждена/);
+  assert.match(confirmationHtml, /<form id="confirm-form"[^>]*\bhidden>/);
+  assert.match(confirmationHtml, /<a id="retry-link"[^>]*href="\/login">Запросить новую ссылку<\/a>/);
   const ownerResponse = await post('/confirm', { key: key() });
   assert.equal(ownerResponse.status, 303);
   assert.match(ownerResponse.headers.get('set-cookie'), /HttpOnly; SameSite=Lax/);
