@@ -1138,7 +1138,7 @@ const fenceStoneMat = new THREE.MeshStandardMaterial({ color:'#B6A68C', roughnes
 setWallPattern(fenceStoneMat, {value:2});
 const fenceMetalMat = new THREE.MeshStandardMaterial({ color:'#3D4143', roughness:.58, metalness:.28 });
 const fencePanelMat = new THREE.MeshStandardMaterial({ color:'#79604E', roughness:.46, metalness:.27 });
-const fencePrintSize = 1.55;
+const fencePrintSize = {width:0.40, height:0.30}; // метры на один повтор рисунка
 const fenceTextureLoader = new THREE.TextureLoader();
 const fenceTextures = new Map();
 const fencePatternStatus = document.getElementById('fence-pattern-status');
@@ -1150,7 +1150,8 @@ fencePanelMat.onBeforeCompile = shader => {
     #if defined(USE_MAP) && defined(USE_INSTANCING)
       vec3 fencePoint = (instanceMatrix * vec4(position, 1.0)).xyz;
       vec3 fenceTangent = normalize(instanceMatrix[0].xyz);
-      vMapUv = vec2(dot(fencePoint, fenceTangent), fencePoint.y) / ${fencePrintSize.toFixed(2)};
+      vMapUv = vec2(dot(fencePoint, fenceTangent), fencePoint.y) /
+        vec2(${fencePrintSize.width.toFixed(2)}, ${fencePrintSize.height.toFixed(2)});
     #endif
   `);
 };
@@ -1556,7 +1557,7 @@ function addSnowGuard(s,v,min,max){
   house.add(supports);
 }
 
-function sheetProfile(profile, a, b, across, material, {endShift = [0, 0], up = Y, group = house, printSize = 0} = {}){
+function sheetProfile(profile, a, b, across, material, {endShift = [0, 0], up = Y, group = house, printSize = null} = {}){
   const shape = new THREE.Shape(profile.map(([x,y]) => new THREE.Vector2(x,y)));
   const length = a.distanceTo(b);
   const g = new THREE.ExtrudeGeometry(shape, {depth:length, bevelEnabled:false});
@@ -1566,7 +1567,7 @@ function sheetProfile(profile, a, b, across, material, {endShift = [0, 0], up = 
   for(let i=0;i<position.count;i++){
     const x = position.getX(i), z = position.getZ(i);
     position.setZ(i, z + x*endShift[z > length/2 ? 1 : 0]);
-    if(printSize) uv.setXY(i, (printOrigin+x)/printSize, (a.y+z)/printSize);
+    if(printSize) uv.setXY(i, (printOrigin+x)/printSize.width, (a.y+z)/printSize.height);
   }
   const along = b.clone().sub(a).normalize();
   g.applyMatrix4(new THREE.Matrix4().makeBasis(across, up, along).setPosition(a));
