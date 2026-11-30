@@ -120,9 +120,11 @@ test('fence height survives shared links on the supported slider steps',()=>{
 test('fence prints survive shared links and old links retain their solid-color default',()=>{
  const api=load();
  const readPattern = state => api.decodeConfiguration(api.encodeConfiguration(state,null)).state.fencePattern;
- for(const fencePattern of ['solid','01-green-grass','02-weathered-print','03-silver-slate','04-beige-stone']){
+ for(const fencePattern of ['solid','01-green-grass']){
   assert.equal(readPattern({fence:'corrugated',fencePattern}),fencePattern);
  }
  assert.equal(readPattern({fence:'corrugated'}),undefined);
- assert.equal(readPattern({fence:'corrugated',fencePattern:'unknown'}),undefined);
+ for(const fencePattern of ['02-weathered-print','03-silver-slate','04-beige-stone','unknown']){
+  assert.equal(readPattern({fence:'corrugated',fencePattern}),undefined);
+ }
 });
