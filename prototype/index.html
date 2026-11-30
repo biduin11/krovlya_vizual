@@ -1159,7 +1159,7 @@ const fencePrintSize = {width:1, height:2}; // размер полного по�
 const fenceTextureLoader = new THREE.TextureLoader();
 const fenceTextures = new Map();
 const fencePatternStatus = document.getElementById('fence-pattern-status');
-const fenceTextureUrl = id => (location.protocol === 'file:' ? '../public' : '') + '/fence/' + id + '-1x2m.webp';
+const fenceTextureUrl = id => (location.protocol === 'file:' ? '../public' : '') + '/fence/' + id + '-1x2m-v2.webp';
 fencePanelMat.onBeforeCompile = shader => {
   // Slats and louvers share geometry. Project their print in fence coordinates after instancing.
   shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
