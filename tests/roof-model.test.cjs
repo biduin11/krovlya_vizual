@@ -10,6 +10,11 @@ const spanSource = html.slice(html.indexOf('function spanAt('),html.indexOf('fun
 class Vector3 {
   constructor(x=0,y=0,z=0){ Object.assign(this,{x,y,z}); }
   add(v){ this.x+=v.x; this.y+=v.y; this.z+=v.z; return this; }
+  clone(){ return new Vector3(this.x,this.y,this.z); }
+  lerp(v,t){
+    this.x+=(v.x-this.x)*t; this.y+=(v.y-this.y)*t; this.z+=(v.z-this.z)*t;
+    return this;
+  }
 }
 
 test('roof vent fits a small mansard when preferred heights miss the usable interval', () => {
@@ -90,6 +95,55 @@ for (const type of ['shed','gable','hip','pyramid','gambrel']) {
     }
   });
 }
+
+test('ridge caps are placed on four lower corner ends only on hip and pyramid roofs', () => {
+  const endSource = html.slice(html.indexOf('function ridgeEaveEnd('),html.indexOf('function addRidgeEndCap('));
+  const context = vm.createContext({THREE:{Vector3}});
+  vm.runInContext(modelSource+endSource,context);
+  for(const type of ['shed','gable','hip','pyramid','gambrel']) for(const [W,L] of [[8,10],[14,5],[5,5]]){
+    context.S={type,W,L,H:3.2,A:35,O:.5};
+    const model = context.roofModel();
+    const ends = model.ridges.map(([a,b])=>{
+      const end = context.ridgeEaveEnd(type,a,b,model.y0);
+      assert.equal(context.ridgeEaveEnd(type,b,a,model.y0),end);
+      return end;
+    }).filter(Boolean);
+    assert.equal(ends.length,['hip','pyramid'].includes(type) ? 4 : 0,type);
+    assert.equal(new Set(ends.map(({x,z})=>`${Math.sign(x)},${Math.sign(z)}`)).size,ends.length);
+    for(const end of ends){
+      assert.ok(Math.abs(Math.abs(end.x)-(W/2+model.effectiveOverhang))<1e-8,type);
+      assert.ok(Math.abs(Math.abs(end.z)-(L/2+model.effectiveOverhang))<1e-8,type);
+    }
+  }
+});
+
+test('C8 soffit covers the overhang ring without covering walls on every roof shape', () => {
+  const profile = html.slice(html.indexOf('function c8Section('),html.indexOf('// Assembled standing seam'));
+  const soffit = html.slice(html.indexOf('function clipSoffit('),html.indexOf('function addC8Soffit('));
+  const context = vm.createContext({THREE:{Vector3}});
+  vm.runInContext(modelSource+profile+soffit,context);
+  for(const type of ['shed','gable','hip','pyramid','gambrel']) for(const [W,L] of [[8,10],[14,5],[5,5]]){
+    context.S={type,W,L,H:3.2,A:30,O:.5};
+    const model = context.roofModel();
+    const O = model.effectiveOverhang;
+    let area = 0;
+    for(const slope of model.slopes){
+      for(const {points,axis} of context.c8SoffitStrips(slope,W,L)){
+        const vertices = context.c8SoffitVertices(points,axis);
+        for(let i=0;i<vertices.length;i+=9){
+          const [ax,ay,az,bx,by,bz,cx,cy,cz] = vertices.slice(i,i+9);
+          const x = (ax+bx+cx)/3, z = (az+bz+cz)/3;
+          assert.ok(Math.abs(x)>=W/2-1e-8 || Math.abs(z)>=L/2-1e-8, type);
+          assert.ok([ay,by,cy].every(Number.isFinite), type);
+          const downwardArea = ((bx-ax)*(cz-az)-(bz-az)*(cx-ax))/2;
+          assert.ok(downwardArea>0, type);
+          area += downwardArea;
+        }
+      }
+    }
+    assert.ok(Math.abs(area-((W+2*O)*(L+2*O)-W*L))<1e-7, type);
+  }
+});
 
 test('changing material and RAL updates the scene caption immediately', () => {
   const elements = new Map();

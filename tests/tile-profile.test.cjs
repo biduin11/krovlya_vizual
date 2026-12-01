@@ -34,6 +34,44 @@ test('Falznastil has a full-depth channel between paired seam ribs and flat pans
  }
  assert.ok(Math.abs(h(.034-1e-6,0)-h(.034+1e-6,0))<1e-6,'seam foot joins the pan without a gap');
 });
+test('Eurobrus panels retain two 170 mm shelves, 20 mm relief and a fixed pitch at fence cuts',()=>{
+ const html=fs.readFileSync('prototype/index.html','utf8'),start=html.indexOf('/* tile profile */'),context=vm.createContext({});
+ vm.runInContext(html.slice(start,html.indexOf('/* end tile profile */',start)),context);
+ const {width,depth,fold}=context.eurobrusSection();
+ assert.equal(width,.340);
+ assert.equal(depth,.020);
+ const complete=context.eurobrusPanelFace(width);
+ assert.equal(complete.filter(([,z])=>Math.abs(z-depth)<1e-9).length,4);
+ for(const y of [0,.170,.340]){
+  assert.ok(complete.some(([position,z])=>Math.abs(position-y)<1e-9 && Math.abs(z)<1e-9));
+ }
+ for(const height of [.102,.34,.72,1.62,2.7]){
+  const cut=context.eurobrusPanelFace(height);
+  assert.equal(cut[0][0],0);
+  assert.equal(cut.at(-1)[0],height);
+  assert.ok(cut.every(([y,z],i)=>Number.isFinite(z) && z>=0 && z<=depth && (!i || y>cut[i-1][0])));
+  assert.ok(cut.some(([y,z])=>Math.abs(y-fold)<1e-9 && Math.abs(z-depth)<1e-9),'unchanged bevel after cutting');
+ }
+});
+test('C8 keeps its 115 mm step and 8 mm relief across full sheets and cuts',()=>{
+ const html=fs.readFileSync('prototype/index.html','utf8'),start=html.indexOf('/* tile profile */'),context=vm.createContext({});
+ vm.runInContext(html.slice(start,html.indexOf('/* end tile profile */',start)),context);
+ const {step,depth,trough,opening}=context.c8Section();
+ assert.equal(step,.115);
+ assert.equal(depth,.008);
+ assert.equal(trough,.0525);
+ assert.equal(opening,.0625);
+ for(const x of [-.35,-.054,-.028,0,.02625,.03125,.06,1.15]){
+  assert.ok(Math.abs(context.c8Height(x)-context.c8Height(x+step))<1e-10);
+ }
+ assert.equal(context.c8Height(0),0);
+ assert.ok(Math.abs(context.c8Height(.0275)-.002)<1e-10);
+ assert.equal(context.c8Height(.0575), .008);
+ const face=context.c8PanelFace(-.03,1.15);
+ assert.equal(face[0][0],-.03);
+ assert.equal(face.at(-1)[0],1.15);
+ assert.ok(face.every(([x,z],i)=>Number.isFinite(z) && z>=0 && z<=depth && (!i || x>face[i-1][0])));
+});
 test('Falznastil fence sections and gates keep the 330 mm pitch at cut edges',()=>{
  const html=fs.readFileSync('prototype/index.html','utf8'),a=html.indexOf('/* tile profile */'),c=vm.createContext({});
  vm.runInContext(html.slice(a,html.indexOf('/* end tile profile */',a)),c);
@@ -68,7 +106,7 @@ test('relief mesh stays inside rectangular, hip and triangular slopes with finit
  vm.runInContext(html.slice(html.indexOf('/* tile profile */'),html.indexOf('function flatGeometry'))+html.slice(html.indexOf('function spanAt('),html.indexOf('function build(){'))+';globalThis.make=roofReliefGeometry;',c);
  for(const uv of [[[0,0],[4,0],[4,3],[0,3]],[[0,0],[4,0],[3,3],[1,3]],[[0,0],[4,0],[2,3]]]){
   const s={uv,o:{x:0,y:0,z:0},U:{x:1,y:0,z:0},V:{x:0,y:.6,z:-.8},n:{x:0,y:.8,z:.6}};
-  for(const material of [{prof:0,per:.1835,height:.061},{prof:3,per:.183,height:.045},{prof:4,per:.255,height:.074},{prof:6,per:.190,height:.052},{prof:1,per:.1,height:.021},{prof:1,per:.2,height:.035},{prof:5,per:.510,height:.030},...['plain','ribs','narrow','wide'].map(pan=>({prof:2,per:.515,height:.030,pan}))]){
+  for(const material of [{prof:0,per:.1835,height:.061},{prof:3,per:.183,height:.045},{prof:4,per:.255,height:.074},{prof:6,per:.190,height:.052},{prof:7,per:.27125,height:.050},{prof:8,per:.225,height:.060},{prof:1,per:.1,height:.021},{prof:1,per:.2,height:.035},{prof:5,per:.510,height:.030},...['plain','ribs','narrow','wide'].map(pan=>({prof:2,per:.515,height:.030,pan}))]){
    const g=c.make(s,material),p=g.attributes.position.array,m=g.attributes.aM.array;
    assert.ok(p.length>100,'surface must contain physical relief');
    assert.ok(p.every(Number.isFinite));
@@ -77,7 +115,7 @@ test('relief mesh stays inside rectangular, hip and triangular slopes with finit
    for(let i=0;i<p.length/3;i++){
     const u=m[i*2],v=m[i*2+1],height=p[i*3+1]*.8+p[i*3+2]*.6;
     assert.ok(u>=-1e-8&&u<=4+1e-8&&v>=-1e-8&&v<=3+1e-8);
-    if(material.prof===6){
+    if([6,7,8].includes(material.prof)){
      const alongSlope=p[i*3+1]*.6-p[i*3+2]*.8;
      const inset=(4-uv[2][0])*alongSlope/3;
      assert.ok(alongSlope>=-1e-8 && alongSlope<=3+1e-8);
@@ -99,7 +137,7 @@ test('overview mesh respects a 32000 triangle budget even for a large slope',()=
  const c=vm.createContext({THREE:{BufferGeometry:Geometry,Float32BufferAttribute:Attribute}});
  vm.runInContext(html.slice(html.indexOf('/* tile profile */'),html.indexOf('function flatGeometry'))+html.slice(html.indexOf('function spanAt('),html.indexOf('function build(){'))+';globalThis.make=roofReliefGeometry;',c);
  const s={uv:[[0,0],[20,0],[20,16],[0,16]],o:{x:0,y:0,z:0},U:{x:1,y:0,z:0},V:{x:0,y:.6,z:-.8},n:{x:0,y:.8,z:.6}};
- for(const material of [{prof:0,per:.1835,height:.061},{prof:3,per:.183,height:.045},{prof:4,per:.255,height:.074},{prof:6,per:.190,height:.052}]){
+ for(const material of [{prof:0,per:.1835,height:.061},{prof:3,per:.183,height:.045},{prof:4,per:.255,height:.074},{prof:6,per:.190,height:.052},{prof:7,per:.27125,height:.050},{prof:8,per:.225,height:.060}]){
   const overview=c.make(s,material,'overview'),detail=c.make(s,material,'detail');
   assert.ok(overview.index.length/3<=32000,'overview exceeds triangle budget');
   assert.ok(detail.index.length>overview.index.length,'close-up should retain more detail');
@@ -124,6 +162,59 @@ test('Finnera repeats six 22 mm waves across 1140 mm and two 30 mm steps over 66
  near(h(crest,face),.052);
  assert.ok(h(0,0)<h(crest,0),'shallow fold between the crest shoulders');
  assert.ok(c.finneraCourseOffset(trough)<c.finneraCourseOffset(crest),'the wide trough projects towards the eave');
+});
+
+test('Andalucia follows the supplied drawing: 1085 mm coverage, R70 and R18, and 350 mm courses',()=>{
+ const html=fs.readFileSync('prototype/index.html','utf8'), start=html.indexOf('/* tile profile */');
+ const context=vm.createContext({});
+ vm.runInContext(html.slice(start,html.indexOf('/* end tile profile */',start)),context);
+ const a=context.andaluciaSection(), h=context.andaluciaHeight, wave=context.andaluciaWave;
+ const near=(actual,expected,tolerance=1e-9)=>assert.ok(Math.abs(actual-expected)<tolerance,`${actual} differs from ${expected}`);
+ near(a.pitch*4,1.085);
+ near(a.pitch-2*a.waveEnd,.139,.0002);
+ near(a.crestRadius,.070);
+ near(a.footRadius,.018);
+ near(a.course,.350);
+ near(a.firstStep,.025);
+ const trough=a.pitch/2;
+ near(wave(0)-wave(trough),.030);
+ near(h(trough,a.firstStep+a.face)-h(trough,a.firstStep),.020);
+ near(h(0,a.firstStep+a.face),.050);
+ for(const u of [-.08,0,.048,.075,trough]) for(const v of [-.17,0,.026,.210]){
+  near(h(u,v),h(u+a.pitch,v));
+  near(h(u,v),h(u,v+a.course));
+ }
+ assert.ok(context.andaluciaCourseOffset(0)>context.andaluciaCourseOffset(trough),'the step curves upslope across the crest');
+ for(const join of [a.crestEnd,a.waveEnd]){
+  const shift=1e-5;
+  near((wave(join)-wave(join-shift))/shift,(wave(join+shift)-wave(join))/shift,.003);
+ }
+});
+
+test('Adamante repeats five 30 mm waves across 1125 mm and uses 30 mm steps on 350 mm courses',()=>{
+ const html=fs.readFileSync('prototype/index.html','utf8'), start=html.indexOf('/* tile profile */');
+ const context=vm.createContext({});
+ vm.runInContext(html.slice(start,html.indexOf('/* end tile profile */',start)),context);
+ const a=context.adamanteSection(), h=context.adamanteHeight, wave=context.adamanteWave;
+ const near=(actual,expected,tolerance=1e-9)=>assert.ok(Math.abs(actual-expected)<tolerance,`${actual} differs from ${expected}`);
+ near(a.pitch,.225);
+ near(5*a.pitch,1.125);
+ near(a.course,.350);
+ near(2*a.crestHalf,.085);
+ near(a.pitch-2*a.panStart,.110);
+ const trough=a.pitch/2;
+ near(wave(0)-wave(trough),.030);
+ near(h(trough,a.firstStep+a.face)-h(trough,a.firstStep),.030);
+ near(h(0,a.firstStep+a.face),.060);
+ for(const u of [-.08,0,.043,.053,trough]) for(const v of [-.17,0,.103,.210]){
+  near(h(u,v),h(u+a.pitch,v));
+  near(h(u,v),h(u,v+a.course));
+ }
+ assert.ok(context.adamanteCourseOffset(0)>context.adamanteCourseOffset(trough),'the step curves upslope across the crest');
+ for(const join of [a.crestHalf,a.panStart]){
+  const shift=1e-6;
+  near((wave(join)-wave(join-shift))/shift,(wave(join+shift)-wave(join))/shift,.001);
+ }
 });
 
 test('Bavaria: 255 mm pitch, 44 mm wave, 30 mm step (74 mm profile), round convex crest, R60 into a flat pan',()=>{
