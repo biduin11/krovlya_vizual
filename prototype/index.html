@@ -817,7 +817,7 @@ uniform vec3 uRoofSunDirection;
 varying vec3 vSU;
 varying vec3 vSV;
 varying vec2 vM;
-varying float vReliefFade;
+varying float vCourseShadingFade;
 float hTile(vec2 p){
   float wave = pow(0.5+0.5*cos(6.2831853*p.x/uPer),2.35);
   float row = fract(p.y/0.35);
@@ -1001,7 +1001,7 @@ vec2 roofDetailFade(){
     // Плавная волна черепицы гаснет, только когда её шаг сжимается до нескольких пикселей.
     // Затенение волны не зависит от видимости узкой поперечной ступеньки.
     vec2 detail = 1.0 - smoothstep(vec2(uPer*0.08,0.003),vec2(uPer*0.30,0.025),footprint);
-    return detail*vec2(1.0,vReliefFade);
+    return detail*vec2(1.0,vCourseShadingFade);
   }
   // У профнастила и фальца острые грани: гасим раньше, иначе муар.
   return 1.0 - smoothstep(vec2(uPer*0.025,0.003),vec2(uPer*0.14,0.025),footprint);
@@ -1026,18 +1026,18 @@ roofMat.onBeforeCompile = (sh) => {
     varying vec3 vSU;
     varying vec3 vSV;
     varying vec2 vM;
-    varying float vReliefFade;
+    varying float vCourseShadingFade;
   ` + sh.vertexShader
     .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vReliefFade = 1.0;
+      vCourseShadingFade = 1.0;
       if(uProfile==0 || uProfile==3 || uProfile==4 || uProfile==6 || uProfile==7 || uProfile==8){
         vec3 basePosition = position - normal*reliefHeight;
         vec3 eyePosition = (modelViewMatrix*vec4(basePosition,1.0)).xyz;
         float incidence = abs(dot(normalize(normalMatrix*normal),normalize(eyePosition)));
         float pixelsPerMetre = 0.5*uViewportHeight*projectionMatrix[1][1]/max(-eyePosition.z,0.1);
         float courseFacePixels = 0.006*pixelsPerMetre*incidence;
-        vReliefFade = smoothstep(0.35,1.2,courseFacePixels)*smoothstep(0.18,0.44,incidence);
-        transformed = basePosition + normal*(reliefHeight*vReliefFade);
+        vCourseShadingFade = smoothstep(0.35,1.2,courseFacePixels)*smoothstep(0.18,0.44,incidence);
+        // Fade only fine shading. The mesh vertices already carry the full profile height.
       }
       vSU = normalize(normalMatrix*slopeU);
       vSV = normalize(normalMatrix*slopeV);
@@ -1052,7 +1052,7 @@ roofMat.onBeforeCompile = (sh) => {
         float pixel=fwidth(vM.x);
         float groove=1.0-smoothstep(0.0008,0.0022+pixel*0.5,cascadeGrooveDistance(vM.x));
         float grooveFade=1.0-smoothstep(0.002,0.008,pixel);
-        diffuseColor.rgb *= 1.0-0.12*groove*grooveFade*vReliefFade;
+        diffuseColor.rgb *= 1.0-0.12*groove*grooveFade*vCourseShadingFade;
       } else if(!stampedTile()){
         diffuseColor.rgb *= mix(0.9, mix(0.76,1.0,hgt(vM)/uHeight), roofDetailFade().x);
       }`)
@@ -1120,7 +1120,7 @@ roofMat.onBeforeCompile = (sh) => {
       }
     `);
 };
-roofMat.customProgramCacheKey = () => 'roof-profile-v34-sun-shadow';
+roofMat.customProgramCacheKey = () => 'roof-profile-v35-preserve-relief';
 // A continuous backing closes the silhouette and casts the roof's shadow.
 const roofBackingMat = new THREE.MeshStandardMaterial({
   color:'#45322E', side:THREE.DoubleSide, roughness:0.58, metalness:0.1, envMapIntensity:0.18
