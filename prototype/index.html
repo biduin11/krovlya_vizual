@@ -182,8 +182,9 @@
   .seg { display: flex; flex-wrap: wrap; }
   .seg button { flex: 1 1 auto; padding: 8px; min-height: 36px; }
   #mats { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); }
-  #mats button { grid-column: span 3; padding-inline: 3px; font-size: 11.5px; }
-  #mats button:nth-child(5), #mats button:nth-child(6) { grid-column: span 2; }
+  #mats button { grid-column: span 4; padding-inline: 3px; font-size: 11.5px; }
+  #mats button:nth-last-child(4), #mats button:nth-last-child(3) { grid-column: span 2; }
+  #mats button:nth-last-child(2) { grid-column: span 3; }
   #mats button:last-child { grid-column: span 5; }
   .sw { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
   .sw button {
@@ -275,6 +276,9 @@
   }
   .fence-sample--picket { background: repeating-linear-gradient(90deg,#82634d 0 6px,#a18165 6px 9px,transparent 9px 13px), var(--hover); }
   .fence-sample--siding { background: repeating-linear-gradient(0deg,#584336 0 1px,#795d48 2px,#a6886d 7px 8px); }
+  .fence-sample--eurobrus { background: repeating-linear-gradient(0deg,#514134 0 1px,#826957 2px,#ae917b 3px,#937661 7px,#80644f 11px); }
+  .fence-sample--oak { background: repeating-linear-gradient(1deg,#7b4a1f55 0 1px,transparent 2px 6px,#fff0cf44 7px 8px,transparent 9px 13px),var(--oak-color); }
+  .fence-sample--c8 { background: var(--c8-preview); }
   .fence-sample--louver { background: repeating-linear-gradient(0deg,#4e3c30 0 2px,#80604a 3px 5px,#b09377 6px 7px); }
   #fence-dimensions { margin-top: 14px; }
   #fence-pattern-status:not(:empty) { margin-top: 6px; color: var(--muted); font-size: 12px; }
@@ -324,10 +328,6 @@
       position: absolute; z-index: 3; top: calc(100% + 8px); right: 0; display: grid; min-width: 168px;
       padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); box-shadow: var(--shadow);
     }
-  }
-  @media (max-width: 370px) {
-    #mats { grid-template-columns: repeat(3,minmax(0,1fr)); }
-    #mats button:nth-child(n) { grid-column: auto; }
   }
   @media (prefers-reduced-motion: reduce) {
     :where(button, summary), .tg i, .tg i::after { transition: none; }
@@ -432,10 +432,12 @@
             <div id="overhang-note" role="status" aria-live="polite"></div>
           </section>
           <details class="roof-details">
-            <summary><span>Элементы кровли <small>Водосток, окна, выходы и эркеры</small></span></summary>
+            <summary><span>Элементы кровли <small>Карнизы, водосток и элементы на скатах</small></span></summary>
             <h3 id="ridge-heading">Форма конька</h3>
             <div class="seg" id="ridge-style" role="group" aria-labelledby="ridge-heading"></div>
             <div id="toggles"></div>
+            <h3 id="soffit-heading">Подшивка карнизов</h3>
+            <div class="seg" id="soffit" role="group" aria-labelledby="soffit-heading"></div>
             <h3 id="gutter-color-heading">Цвет водостока</h3>
             <div class="seg" id="gutcol" role="group" aria-labelledby="gutter-color-heading"></div>
             <div id="skysl"></div>
@@ -472,7 +474,7 @@
               <div class="seg" id="fence-patterns" role="group" aria-labelledby="fence-patterns-heading"></div>
               <p id="fence-pattern-status" role="status"></p>
               <h3><span id="fence-color-label">Цвет забора</span> <span id="fence-ral-name"></span></h3>
-              <div class="sw" id="fence-colors" role="group" aria-label="Цвет забора RAL"></div>
+              <div class="sw" id="fence-colors" role="group" aria-labelledby="fence-color-label"></div>
             </div>
           </section>
           <section>
@@ -494,7 +496,7 @@ const { OrbitControls } = await import('three/addons/controls/OrbitControls.js')
 /* ================= данные ================= */
 const S = { type:'gable', mat:'tile', coat:'gloss', ral:'8017', W:8, L:10, H:3.2, A:30, O:0.5,
             facade:0, plinth:0, frames:0, trims:true, snow:true, gutter:true, trees:true, hour:15.5,
-            skyN:1, skyPos:0.5, skylights:{}, gutCol:'roof', ridgeStyle:'round', falzPan:'plain', ventN:0, vents:{}, slopeWindows:null, slopeVents:null,
+            skyN:1, skyPos:0.5, skylights:{}, gutCol:'roof', ridgeStyle:'round', falzPan:'plain', soffit:'none', ventN:0, vents:{}, slopeWindows:null, slopeVents:null,
             fence:'none', fencePost:'metal', fencePattern:'solid', fenceRal:'8017', fenceHeight:1.9, bayFaces:[], slopeDormers:[] };
 
 const TYPES = [
@@ -509,6 +511,8 @@ const MATS = {
   cascade:{ name:'Каскад',    prof:3, per:0.183, height:0.045 },
   bavaria:{ name:'Бавария',   prof:4, per:0.255, height:0.074, skylightLift:0.058 },
   finnera:{ name:'Финнера',   prof:6, per:finneraSection().pitch, height:finneraSection().wave+finneraSection().step, skylightLift:0.040 },
+  andalucia:{ name:'Андалузия', prof:7, per:andaluciaSection().pitch, height:andaluciaSection().wave+andaluciaSection().step, skylightLift:0.040 },
+  adamante:{ name:'Адаманте', prof:8, per:adamanteSection().pitch, height:adamanteSection().wave+adamanteSection().step, skylightLift:0.045 },
   c21:    { name:'С21',       prof:1, per:0.100, height:0.021 },
   prof:   { name:'НС35',      prof:1, per:0.200, height:0.035 },
   falz:   { name:'Фальц',     prof:2, per:0.515, height:0.030 },
@@ -528,7 +532,9 @@ const RAL = [
 ];
 // Индекс отделки сохраняется в ссылках, поэтому новые варианты добавляются в конец.
 // Типы: 0 штукатурка, 1 кирпич, 2 камень, 3 планкен, 4 сайдинг, 5 фиброцемент,
-// 6 графитовый кирпич со светлым швом, 7 пёстрый кирпич ручной формовки.
+// 6 графитовый кирпич, 7 кирпич ручной формовки, 8 Евробрус, 11 профнастил С8.
+const EUROBRUS_OAK = '#c39354';
+const C8_BROWN = '#664c43';
 const FACADE = [
   [0,'#F1EEE7','Белая штукатурка'],[0,'#E9DCC2','Штукатурка, слоновая кость'],[0,'#D5BF99','Штукатурка, песочный'],
   [0,'#BDBEB9','Штукатурка, серый'],[0,'#5E6266','Штукатурка, графит'],
@@ -541,13 +547,18 @@ const FACADE = [
   [4,'#E4D9BD','Сайдинг, кремовый'],[4,'#77929D','Сайдинг, серо-синий'],
   [5,'#B7BCC0','Фиброцемент, светло-серый'],[5,'#555D65','Фиброцемент, антрацит'],
   [6,'#333337','Графитовый кирпич'],[7,'#A06449','Кирпич ручной формовки, пёстрый'],
+  [8,EUROBRUS_OAK,'Сайдинг Евробрус, золотой дуб'],
+  [11,C8_BROWN,'Профнастил С8, коричневый'],
 ];
 const BRICK_GROUT = {graphite:'#D3D3D0', handmade:'#37312D'};
 const HANDMADE_BRICK = {light:'#C8A580', dark:'#4D4642', red:'#A85339'};
 const PLINTH = [['#8A8277','Серый'],['#4A4B4D','Графит'],['#6B5444','Коричневый'],['#B9A98C','Под камень']];
 const GUTTER = [['roof','В цвет кровли',null],['9003','Белый','#ECECE7'],['8017','Коричневый','#45322E'],['7024','Графит','#474A51']];
 const FRAMES = [['#F7F7F5','Белые'],['#3A3D42','Антрацит'],['#8A5A32','Золотой дуб']];
-const FENCE_STYLES = [['none','Без забора'],['corrugated','Профнастил'],['falznastil','Фальцнастил'],['picket','Металлический штакетник'],['siding','Сайдинг'],['louver','Жалюзи Ранчо']];
+const FENCE_STYLES = [
+  ['none','Без забора'],['corrugated','Профнастил'],['c8','Профнастил С8'],['falznastil','Фальцнастил'],
+  ['picket','Металлический штакетник'],['siding','Сайдинг'],['eurobrus','Сайдинг Евробрус'],['louver','Жалюзи Ранчо']
+];
 const BAY_FACES = [['front','Спереди'],['back','Сзади'],['right','Справа'],['left','Слева']];
 const SLIDERS = [
   { k:'W', label:'Ширина дома',  min:5,   max:14,  step:0.5,  unit:' м' },
@@ -560,7 +571,8 @@ const SLIDERS = [
 /* configuration helpers */
 const FENCE_PATTERNS = [
   ['solid','Однотонный RAL'],
-  ['01-green-grass','Зелёная трава']
+  ['01-green-grass','Зелёная трава'],
+  ['golden-oak','Золотой дуб']
 ];
 const FENCE_HEIGHT_RANGE = {min:1,max:3,step:0.05};
 
@@ -573,8 +585,8 @@ function decodeConfiguration(encoded){
     const data = JSON.parse(decodeURIComponent(encoded));
     if(!data || data.v !== 1 || !data.state || typeof data.state !== 'object' || Array.isArray(data.state)) return null;
     const state = {};
-    const enums = {type:['shed','gable','hip','pyramid','gambrel'],mat:['tile','cascade','bavaria','finnera','c21','prof','falz','falznastil'],coat:['gloss','pural','matt'],ridgeStyle:['round','rect'],falzPan:['plain','ribs','narrow','wide'],ral:['3005','3009','3011','8017','8019','8004','6005','6020','5005','7024','7004','9005','1014','9003'],gutCol:['roof','9003','8017','7024'],
-      fence:['none','corrugated','falznastil','picket','siding','louver'],fencePost:['metal','stone']};
+    const enums = {type:['shed','gable','hip','pyramid','gambrel'],mat:['tile','cascade','bavaria','finnera','andalucia','adamante','c21','prof','falz','falznastil'],coat:['gloss','pural','matt'],ridgeStyle:['round','rect'],falzPan:['plain','ribs','narrow','wide'],ral:['3005','3009','3011','8017','8019','8004','6005','6020','5005','7024','7004','9005','1014','9003'],gutCol:['roof','9003','8017','7024'],
+      soffit:['none','c8'],fence:['none','corrugated','c8','falznastil','picket','siding','eurobrus','louver'],fencePost:['metal','stone']};
     enums.fenceRal = enums.ral;
     enums.fencePattern = FENCE_PATTERNS.map(([id]) => id);
     const ranges = {W:[5,14],L:[5,18],H:[2.6,7],A:[10,55],O:[.2,.9],facade:[0,FACADE.length-1],plinth:[0,3],frames:[0,2],hour:[6.5,19.5],skyN:[0,3],ventN:[0,6],skyPos:[.2,.8],
@@ -586,6 +598,11 @@ function decodeConfiguration(encoded){
         if(value>=lo && value<=hi && (!['facade','plinth','frames','skyN','ventN'].includes(key) || Number.isInteger(value))) state[key]=value;
       }
       if(['trims','snow','gutter','trees'].includes(key) && typeof value === 'boolean') state[key]=value;
+    }
+    if(state.fence==='eurobrus'){
+      // Earlier links stored a separate finish that overrode the shared pattern.
+      if(data.state.eurobrusFinish==='oak') state.fencePattern='golden-oak';
+      if(data.state.eurobrusFinish==='ral') state.fencePattern='solid';
     }
     if(state.fenceHeight!==undefined){
       const {step} = FENCE_HEIGHT_RANGE;
@@ -784,6 +801,8 @@ scene.add(ground);
 const U = { uProfile:{ value:0 }, uPer:{ value:MATS.tile.per }, uHeight:{ value:MATS.tile.height }, uViewportHeight:{ value:1 }, uMatteTexture:{ value:false }, uFalzPan:{ value:0 } };
 const BAV = Object.fromEntries(Object.entries(bavariaSection()).map(([k,v])=>[k,v.toFixed(7)]));
 const FINNERA = Object.fromEntries(Object.entries(finneraSection()).map(([k,v])=>[k,v.toFixed(7)]));
+const ANDALUCIA = Object.fromEntries(Object.entries(andaluciaSection()).map(([k,v])=>[k,v.toFixed(7)]));
+const ADAMANTE = Object.fromEntries(Object.entries(adamanteSection()).map(([k,v])=>[k,v.toFixed(7)]));
 // Generate the seam shader from the same cross-section used by the physical mesh.
 const FALZNASTIL = falznastilSection();
 const FALZNASTIL_GROOVES = falznastilGrooves();
@@ -794,6 +813,7 @@ uniform int uFalzPan;
 uniform float uPer;
 uniform float uHeight;
 uniform bool uMatteTexture;
+uniform vec3 uRoofSunDirection;
 varying vec3 vSU;
 varying vec3 vSV;
 varying vec2 vM;
@@ -837,8 +857,32 @@ float hBavaria(vec2 p){
   float stepProfile = smoothstep(0.0,0.06,row)*(1.0-smoothstep(0.06,1.0,row));
   return ${BAV.H}*bavariaWave(p.x) + ${BAV.lip}*stepProfile;
 }
-float coursePitch(){ return uProfile==6 ? ${FINNERA.course} : 0.35; }
-float courseTop(){ return uProfile==6 ? ${FINNERA.face}/${FINNERA.course} : (uProfile==4 ? 0.06 : 0.018); }
+float coursePitch(){
+  if(uProfile==6) return ${FINNERA.course};
+  if(uProfile==7) return ${ANDALUCIA.course};
+  if(uProfile==8) return ${ADAMANTE.course};
+  return 0.35;
+}
+float courseStart(){
+  if(uProfile==7) return ${ANDALUCIA.firstStep};
+  if(uProfile==8) return ${ADAMANTE.firstStep};
+  return 0.0;
+}
+float courseFaceWidth(){
+  if(uProfile==6) return ${FINNERA.face};
+  if(uProfile==7) return ${ANDALUCIA.face};
+  if(uProfile==8) return ${ADAMANTE.face};
+  if(uProfile==3) return 0.016*0.35;
+  return (uProfile==4 ? 0.06 : 0.018)*0.35;
+}
+float courseHeight(){
+  if(uProfile==3) return 0.020;
+  if(uProfile==4) return ${BAV.lip};
+  if(uProfile==6) return ${FINNERA.step};
+  if(uProfile==7) return ${ANDALUCIA.step};
+  if(uProfile==8) return ${ADAMANTE.step};
+  return 0.025;
+}
 float hFinnera(vec2 p){
   float t = fract(p.x/uPer);
   float d = min(t,1.0-t);
@@ -848,6 +892,34 @@ float hFinnera(vec2 p){
   float face = ${FINNERA.face}/${FINNERA.course};
   float stepProfile = smoothstep(0.0,face,row)*(1.0-max(row-face,0.0)/(1.0-face));
   return ${FINNERA.wave}*wave + ${FINNERA.step}*stepProfile;
+}
+float hAndalucia(vec2 p){
+  const float crest = ${ANDALUCIA.crestRadius}, foot = ${ANDALUCIA.footRadius};
+  float phase = fract(p.x/${ANDALUCIA.pitch});
+  float x = min(phase,1.0-phase)*${ANDALUCIA.pitch};
+  float d = ${ANDALUCIA.waveEnd}-x;
+  float wave;
+  if(x<=${ANDALUCIA.crestEnd}) wave = ${ANDALUCIA.wave}-crest+sqrt(max(crest*crest-x*x,0.0));
+  else if(x<=${ANDALUCIA.waveEnd}) wave = foot-sqrt(max(foot*foot-d*d,0.0));
+  else wave = 0.0;
+  float row = fract((p.y-${ANDALUCIA.firstStep})/${ANDALUCIA.course})*${ANDALUCIA.course};
+  float stepProfile = smoothstep(0.0,${ANDALUCIA.face},row)*(1.0-max(row-${ANDALUCIA.face},0.0)/(${ANDALUCIA.course}-${ANDALUCIA.face}));
+  return wave + ${ANDALUCIA.step}*stepProfile;
+}
+float hAdamante(vec2 p){
+  float phase = fract(p.x/${ADAMANTE.pitch});
+  float x = min(phase,1.0-phase)*${ADAMANTE.pitch};
+  float wave = 0.0;
+  if(x<=${ADAMANTE.crestHalf}){
+    float crown = x/${ADAMANTE.crestHalf};
+    wave = ${ADAMANTE.wave}-${ADAMANTE.crownDrop}*crown*crown;
+  } else if(x<${ADAMANTE.panStart}){
+    float t = (x-${ADAMANTE.crestHalf})/${ADAMANTE.flank};
+    wave = (1.0-t)*(1.0-t)*((1.0+2.0*t)*${ADAMANTE.shoulderHeight}-${ADAMANTE.shoulderDrop}*t);
+  }
+  float row = fract((p.y-${ADAMANTE.firstStep})/${ADAMANTE.course})*${ADAMANTE.course};
+  float stepProfile = smoothstep(0.0,${ADAMANTE.face},row)*(1.0-max(row-${ADAMANTE.face},0.0)/(${ADAMANTE.course}-${ADAMANTE.face}));
+  return wave + ${ADAMANTE.step}*stepProfile;
 }
 float cascadeGrooveDistance(float u){
   float d = abs(fract(u/uPer)-0.5)*uPer;
@@ -878,6 +950,8 @@ float hgt(vec2 p){
   else if(uProfile==4) height=hBavaria(p);
   else if(uProfile==5) height=hFalznastil(p);
   else if(uProfile==6) height=hFinnera(p);
+  else if(uProfile==7) height=hAndalucia(p);
+  else if(uProfile==8) height=hAdamante(p);
   else height=hFalz(p);
   return height;
 }
@@ -900,7 +974,26 @@ vec3 matteTexture(vec2 uv, vec2 footprint){
   );
   return vec3(0.13*baseGrain+0.08*fineGrain,0.065*grainFade*grainSlope);
 }
-bool stampedTile(){ return uProfile==0 || uProfile==3 || uProfile==4 || uProfile==6; }
+bool stampedTile(){ return uProfile==0 || uProfile==3 || uProfile==4 || uProfile==6 || uProfile==7 || uProfile==8; }
+float roofCourseSunVisibility(){
+  vec3 uphill = normalize(vSV);
+  vec3 slopeNormal = normalize(cross(vSU, vSV));
+  vec3 sunlight = mat3(viewMatrix)*uRoofSunDirection;
+  float fromUphill = dot(uphill, sunlight);
+  float aboveSlope = dot(slopeNormal, sunlight);
+  float footprint = fwidth(vM.y);
+  if(fromUphill<=0.0 || aboveSlope<=0.0) return 1.0;
+
+  // Project the raised edge onto the lower course along the sun ray.
+  float pitch = coursePitch();
+  float edge = courseStart()+courseFaceWidth();
+  float distanceDownhill = fract((edge-vM.y)/pitch)*pitch;
+  float reach = min(0.40*pitch, courseHeight()*fromUphill/max(aboveSlope,0.10));
+  float feather = clamp(0.65*footprint,0.0015,0.012);
+  float shadow = 1.0-smoothstep(max(0.0,reach-feather),reach+feather,distanceDownhill);
+  float resolved = 1.0-smoothstep(0.020,0.070,footprint);
+  return 1.0-0.90*shadow*resolved*smoothstep(0.0,0.10,aboveSlope)*smoothstep(0.0,0.12,fromUphill);
+}
 vec2 roofDetailFade(){
   vec2 footprint = fwidth(vM);
   // Transverse steps are much narrower than the spacing between courses.
@@ -922,6 +1015,7 @@ roofMat.onBeforeCompile = (sh) => {
   sh.uniforms.uHeight = U.uHeight;
   sh.uniforms.uViewportHeight = U.uViewportHeight;
   sh.uniforms.uMatteTexture = U.uMatteTexture;
+  sh.uniforms.uRoofSunDirection = skyU.uSunDir;
   sh.vertexShader = `
     attribute vec3 slopeU;
     attribute vec3 slopeV;
@@ -936,7 +1030,7 @@ roofMat.onBeforeCompile = (sh) => {
   ` + sh.vertexShader
     .replace('#include <begin_vertex>', `#include <begin_vertex>
       vReliefFade = 1.0;
-      if(uProfile==0 || uProfile==3 || uProfile==4 || uProfile==6){
+      if(uProfile==0 || uProfile==3 || uProfile==4 || uProfile==6 || uProfile==7 || uProfile==8){
         vec3 basePosition = position - normal*reliefHeight;
         vec3 eyePosition = (modelViewMatrix*vec4(basePosition,1.0)).xyz;
         float incidence = abs(dot(normalize(normalMatrix*normal),normalize(eyePosition)));
@@ -954,28 +1048,13 @@ roofMat.onBeforeCompile = (sh) => {
       vec2 coatingFootprint = fwidth(vM);
       vec3 coatingGrain = uMatteTexture ? matteTexture(vM,coatingFootprint) : vec3(0.0);
       diffuseColor.rgb *= 1.0+coatingGrain.x;
-      {
-        vec2 fade = roofDetailFade();
-        float hN = hgt(vM)/uHeight;
-        if(uProfile==3){
-          float row=fract(vM.y/0.35);
-          float crease=smoothstep(0.0,0.012,row)*(1.0-smoothstep(0.018,0.055,row));
-          float pixel=fwidth(vM.x);
-          float groove=1.0-smoothstep(0.0008,0.0022+pixel*0.5,cascadeGrooveDistance(vM.x));
-          float grooveFade=1.0-smoothstep(0.002,0.008,pixel);
-          diffuseColor.rgb *= 1.0 - 0.19*crease*fade.y - 0.12*groove*grooveFade*vReliefFade;
-        } else if(stampedTile()){
-          float row=fract(vM.y/coursePitch());
-          float stepTop=courseTop();
-          float crease=(1.0-smoothstep(stepTop,stepTop+0.044,row))*smoothstep(0.0,0.01,row);
-          diffuseColor.rgb *= 1.0 - 0.19*crease*fade.y;
-        } else diffuseColor.rgb *= mix(0.9, mix(0.76,1.0,hN), fade.x);
-        if(uProfile==3){
-          float row=fract(vM.y/0.35);
-          float band=1.0-smoothstep(0.0,0.16,min(row,1.0-row));
-          float bandFade=1.0-smoothstep(0.018,0.065,fwidth(vM.y));
-          diffuseColor.rgb *= 1.0-0.075*band*bandFade*(1.0-vReliefFade);
-        }
+      if(uProfile==3){
+        float pixel=fwidth(vM.x);
+        float groove=1.0-smoothstep(0.0008,0.0022+pixel*0.5,cascadeGrooveDistance(vM.x));
+        float grooveFade=1.0-smoothstep(0.002,0.008,pixel);
+        diffuseColor.rgb *= 1.0-0.12*groove*grooveFade*vReliefFade;
+      } else if(!stampedTile()){
+        diffuseColor.rgb *= mix(0.9, mix(0.76,1.0,hgt(vM)/uHeight), roofDetailFade().x);
       }`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       {
@@ -1017,36 +1096,31 @@ roofMat.onBeforeCompile = (sh) => {
       #endif
     `)
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      if(stampedTile()){
+        float directVisibility = roofCourseSunVisibility();
+        reflectedLight.directDiffuse *= directVisibility;
+        reflectedLight.directSpecular *= directVisibility;
+        #ifdef USE_CLEARCOAT
+          clearcoatSpecularDirect *= directVisibility;
+        #endif
+      }
       if(uProfile!=2){
         // Впадины профиля видят меньше неба: гасим отражение неба и рассеянный свет.
         // На тёмных RAL именно отражение неба на гребнях делает волну читаемой.
         float cavityFade = roofDetailFade().x;
-        float hN = clamp(hgt(vM)/uHeight,0.0,1.0);
+        // У черепицы высоту продольной волны берём у основания поперечной ступени.
+        float hN = stampedTile() ? hgt(vec2(vM.x,courseStart()))/max(uHeight-courseHeight(),0.001) : hgt(vM)/uHeight;
         float depth = uProfile==1 ? 0.35 : 0.55;
-        float cavity = mix(1.0, 1.0-depth*(1.0-sqrt(hN)), cavityFade);
+        float cavity = mix(1.0, 1.0-depth*(1.0-sqrt(clamp(hN,0.0,1.0))), cavityFade);
         reflectedLight.indirectDiffuse *= cavity;
         reflectedLight.indirectSpecular *= cavity;
         #ifdef USE_CLEARCOAT
           clearcoatSpecularIndirect *= cavity;
         #endif
       }
-    `)
-    .replace('#include <opaque_fragment>', `
-      if(stampedTile() && uProfile!=3){
-        // Filter the course edge after lighting so the gloss highlight keeps the row visible.
-        float footprint=fwidth(vM.y);
-        float crest=uProfile==6 ? 0.0 : (uProfile==4 ? bavariaWave(vM.x) : hTile(vec2(vM.x,0.0))/0.036);
-        float row=fract(vM.y/coursePitch()-courseTop()-0.032*crest*(1.0-vReliefFade));
-        float distanceToStep=min(row,1.0-row);
-        float feather=max(0.085,footprint/coursePitch());
-        float stepShade=1.0-smoothstep(0.0,feather,distanceToStep);
-        float resolved=1.0-smoothstep(0.020,0.070,footprint);
-        outgoingLight *= 1.0-mix(0.30,0.12,vReliefFade)*stepShade*resolved;
-      }
-      #include <opaque_fragment>
     `);
 };
-roofMat.customProgramCacheKey = () => 'roof-profile-v31-finnera';
+roofMat.customProgramCacheKey = () => 'roof-profile-v34-sun-shadow';
 // A continuous backing closes the silhouette and casts the roof's shadow.
 const roofBackingMat = new THREE.MeshStandardMaterial({
   color:'#45322E', side:THREE.DoubleSide, roughness:0.58, metalness:0.1, envMapIntensity:0.18
@@ -1054,6 +1128,40 @@ const roofBackingMat = new THREE.MeshStandardMaterial({
 
 /* ---------- отделка фасада ---------- */
 const WU = { uKind:{ value:0 } };
+const eurobrus = eurobrusSection();
+const eurobrusShelf = (eurobrus.width/2).toFixed(3);
+const c8Profile = c8Section();
+const c8Fold = ((c8Profile.opening-c8Profile.trough)/2).toFixed(5);
+const EUROBRUS_GLSL = `
+  float eurobrusRelief(float y) {
+    float row = fract((y - 0.5) / ${eurobrusShelf});
+    float fromFold = min(row, 1.0-row) * ${eurobrusShelf};
+    return min(fromFold / ${eurobrus.fold.toFixed(3)}, 1.0) * ${eurobrus.depth.toFixed(3)};
+  }
+`;
+const OAK_GLSL = `
+  float oakGrain(vec2 wp, float footprint) {
+    float bend = vnoise(wp * vec2(2.0, 10.0)) * 0.018;
+    vec2 samplePoint = vec2(wp.x, wp.y + bend);
+    float grain = vnoise(samplePoint * vec2(3.0, 105.0));
+    float fibers = vnoise(samplePoint * vec2(12.0, 460.0));
+    float detail = 1.0 - smoothstep(0.002, 0.020, footprint);
+    return 0.90 + 0.16 * vnoise(wp * vec2(2.0, 18.0)) + detail * (0.32 * grain + 0.13 * fibers - 0.225);
+  }
+`;
+const C8_GLSL = `
+  float c8Relief(float u) {
+    float stepWidth = ${c8Profile.step.toFixed(5)};
+    float fromCenter = abs(fract(u / stepWidth + 0.5) - 0.5) * stepWidth;
+    return clamp((fromCenter - ${(c8Profile.trough/2).toFixed(5)}) / ${c8Fold}, 0.0, 1.0) * ${c8Profile.depth.toFixed(3)};
+  }
+  float c8Shade(float u, float strength) {
+    float width = fwidth(u);
+    float relief = (c8Relief(u - width * 0.25) + c8Relief(u + width * 0.25)) * 0.5;
+    float hollow = 1.0 - relief / ${c8Profile.depth.toFixed(3)};
+    return 1.0 - strength * hollow * (1.0 - smoothstep(0.024, 0.072, width));
+  }
+`;
 function wallShaderColor(hex){
   return `vec3(${new THREE.Color(hex).toArray().map(channel=>channel.toFixed(6)).join(',')})`;
 }
@@ -1062,7 +1170,7 @@ function setWallPattern(material, kind){
   sh.uniforms.uKind = kind;
   sh.vertexShader = 'varying vec3 vWP;\nvarying vec3 vWN;\n' + sh.vertexShader.replace('#include <project_vertex>',
     '#include <project_vertex>\n vWP = (modelMatrix*vec4(transformed,1.0)).xyz;\n vWN = normalize(mat3(modelMatrix)*objectNormal);');
-  sh.fragmentShader = 'uniform int uKind;\nvarying vec3 vWP;\nvarying vec3 vWN;\n' + NOISE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  sh.fragmentShader = 'uniform int uKind;\nvarying vec3 vWP;\nvarying vec3 vWN;\n' + NOISE + EUROBRUS_GLSL + OAK_GLSL + C8_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
     {
       vec2 wp = abs(vWN.x) > abs(vWN.z) ? vec2(vWP.z, vWP.y) : vec2(vWP.x, vWP.y);
       float fw = max(fwidth(wp.x), fwidth(wp.y));
@@ -1142,12 +1250,34 @@ function setWallPattern(material, kind){
         mortar *= 0.97+0.06*mottle+0.10*grain;
         float detail = 1.0-smoothstep(0.022,0.075,fw);
         base = mix(mix(base,mortar,0.15),mix(unit,mortar,joint),detail);
+      } else if(uKind == 8){
+        base *= oakGrain(wp, fw);
+        if(abs(vWN.y) < 0.15){
+          float hollow = 1.0 - eurobrusRelief(wp.y) / ${eurobrus.depth.toFixed(3)};
+          base *= 1.0 - 0.38 * hollow * (1.0 - smoothstep(0.006, 0.055, fw));
+        }
+      } else if(uKind == 11 && abs(vWN.y) < 0.15){
+        base *= c8Shade(wp.x, 0.26);
       }
       base *= mix(0.80, 1.0, smoothstep(0.0, 1.4, vWP.y));
       diffuseColor.rgb = base;
+    }`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    if(uKind == 8 && abs(vWN.y) < 0.15){
+      float dy = clamp(0.5 * fwidth(vWP.y), 0.001, 0.026);
+      float gradient = (eurobrusRelief(vWP.y+dy) - eurobrusRelief(vWP.y-dy)) / (2.0 * dy);
+      gradient *= 1.0 - smoothstep(0.009, 0.052, fwidth(vWP.y));
+      normal = normalize(normal - mat3(viewMatrix) * vec3(0.0, gradient, 0.0));
+    } else if(uKind == 11 && abs(vWN.y) < 0.15){
+      bool side = abs(vWN.x) > abs(vWN.z);
+      float u = side ? vWP.z : vWP.x;
+      float du = clamp(0.5 * fwidth(u), 0.0007, 0.014);
+      float gradient = (c8Relief(u+du) - c8Relief(u-du)) / (2.0 * du);
+      gradient *= 1.0 - smoothstep(0.010, 0.048, fwidth(u));
+      vec3 tangent = side ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+      normal = normalize(normal - mat3(viewMatrix) * tangent * gradient);
     }`);
   };
-  material.customProgramCacheKey = () => 'wall-v3-brick-finishes';
+  material.customProgramCacheKey = () => 'wall-v6-shared-oak';
 }
 const wallMat = new THREE.MeshStandardMaterial({ color:'#F1EEE7', roughness:.92, metalness:0, side:THREE.DoubleSide });
 setWallPattern(wallMat, WU.uKind);
@@ -1158,23 +1288,45 @@ const fencePanelMat = new THREE.MeshStandardMaterial({ color:'#79604E', roughnes
 const fencePrintSize = {width:1, height:2}; // размер полного полотна в метрах
 const fenceTextureLoader = new THREE.TextureLoader();
 const fenceTextures = new Map();
+const fenceC8 = {value:false};
+const fenceOak = {value:false};
 const fencePatternStatus = document.getElementById('fence-pattern-status');
 const fenceTextureUrl = id => (location.protocol === 'file:' ? '../public' : '') + '/fence/' + id + '-1x2m-v2.webp';
 fencePanelMat.onBeforeCompile = shader => {
+  shader.uniforms.uFenceC8 = fenceC8;
+  shader.uniforms.uFenceOak = fenceOak;
   // Slats and louvers share geometry. Project their print in fence coordinates after instancing.
-  shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
+  shader.vertexShader = 'varying vec2 vFencePoint;\n' + shader.vertexShader.replace('#include <uv_vertex>', `
     #include <uv_vertex>
-    #if defined(USE_MAP) && defined(USE_INSTANCING)
+    const vec2 printSize = vec2(${fencePrintSize.width.toFixed(2)}, ${fencePrintSize.height.toFixed(2)});
+    vFencePoint = uv * printSize;
+    #ifdef USE_INSTANCING
       vec3 fencePoint = (instanceMatrix * vec4(position, 1.0)).xyz;
       vec3 fenceTangent = normalize(instanceMatrix[0].xyz);
-      vMapUv = vec2(dot(fencePoint, fenceTangent), fencePoint.y) /
-        vec2(${fencePrintSize.width.toFixed(2)}, ${fencePrintSize.height.toFixed(2)});
+      vFencePoint = vec2(dot(fencePoint, fenceTangent), fencePoint.y);
+      #ifdef USE_MAP
+        vMapUv = vFencePoint / printSize;
+      #endif
+    #endif
+  `);
+  shader.fragmentShader = 'uniform bool uFenceC8, uFenceOak;\nvarying vec2 vFencePoint;\n' + NOISE + OAK_GLSL + C8_GLSL + shader.fragmentShader.replace('#include <color_fragment>', `
+    #include <color_fragment>
+    #ifndef USE_MAP
+      if(uFenceC8) diffuseColor.rgb *= c8Shade(vFencePoint.x, 0.22);
+      if(uFenceOak){
+        vec2 footprint = fwidth(vFencePoint);
+        diffuseColor.rgb *= oakGrain(vFencePoint, max(footprint.x,footprint.y));
+      }
     #endif
   `);
 };
 
 function updateFencePattern(){
-  const printId = S.fence === 'none' || S.fencePattern === 'solid' ? null : S.fencePattern;
+  const enabled = S.fence !== 'none';
+  const oak = enabled && S.fencePattern === 'golden-oak';
+  fenceC8.value = S.fence === 'c8';
+  fenceOak.value = oak;
+  const printId = enabled && !oak && S.fencePattern !== 'solid' ? S.fencePattern : null;
   if(printId && !fenceTextures.has(printId)){
     fenceTextures.set(printId, {texture:null});
     fenceTextureLoader.load(fenceTextureUrl(printId), texture => {
@@ -1192,16 +1344,18 @@ function updateFencePattern(){
   const texture = entry?.texture ?? null;
   if(Boolean(fencePanelMat.map) !== Boolean(texture)) fencePanelMat.needsUpdate = true;
   fencePanelMat.map = texture;
-  fencePanelMat.color.set(texture ? '#ffffff' : fenceMetalMat.color);
-  fencePanelMat.roughness = texture ? .62 : .46;
-  fencePanelMat.metalness = texture ? .08 : .27;
-  document.getElementById('fence-color-label').textContent = texture ? 'Цвет каркаса' : 'Цвет забора';
+  fencePanelMat.color.set(oak ? EUROBRUS_OAK : texture ? '#ffffff' : fenceMetalMat.color);
+  fencePanelMat.roughness = texture || oak ? .62 : .46;
+  fencePanelMat.metalness = texture || oak ? .08 : .27;
+  document.getElementById('fence-color-label').textContent = texture || oak ? 'Цвет каркаса' : 'Цвет забора';
   fencePatternStatus.textContent = entry?.failed ? 'Рисунок не загрузился. Нажмите на образец ещё раз.'
     : printId && !texture ? 'Загрузка рисунка…' : '';
   needsRender = true;
 }
 
 const trimMat = new THREE.MeshStandardMaterial({ color:'#45322E', roughness:.3, metalness:.4 });
+const soffitMat = new THREE.MeshStandardMaterial({ roughness:.60, metalness:.22 });
+soffitMat.color = trimMat.color;
 const gutterMat = new THREE.MeshStandardMaterial({ color:'#45322E', roughness:.35, metalness:.35 });
 const skyFrameMat = new THREE.MeshStandardMaterial({ color:'#4b4f54', roughness:.45, metalness:.5 });
 const skyGlassMat = new THREE.MeshPhysicalMaterial({ color:'#66818c', roughness:.08, metalness:0, clearcoat:1, clearcoatRoughness:.04, envMapIntensity:1.15 });
@@ -1284,6 +1438,48 @@ function slopeGeometry(ptsIn){
 }
 
 /* tile profile */
+// Visible cross-section after installation. The hidden fastening edge is outside the 340 mm cover.
+function eurobrusSection(){ return {width:0.340, depth:0.020, fold:0.014}; }
+
+function eurobrusPanelFace(height){
+  const {width,depth,fold} = eurobrusSection();
+  const shelf = width/2;
+  const stops = [0];
+  for(let row=0; row*shelf<height; row++){
+    for(const offset of [fold,shelf-fold,shelf]){
+      const y = row*shelf+offset;
+      if(y<height-1e-8) stops.push(y);
+    }
+  }
+  stops.push(height);
+  return stops.map(y=>{
+    const local = y%shelf;
+    return [y,depth*Math.min(1,Math.min(local,shelf-local)/fold)];
+  });
+}
+
+function c8Section(){ return {step:0.115, depth:0.008, trough:0.0525, opening:0.0625}; }
+
+function c8Height(u){
+  const {step,depth,trough,opening} = c8Section();
+  const fromCenter = Math.abs(u-Math.round(u/step)*step);
+  return depth*Math.max(0,Math.min(1,(2*fromCenter-trough)/(opening-trough)));
+}
+
+function c8PanelFace(from,to){
+  const {step,trough,opening} = c8Section();
+  const offsets = [trough/2,opening/2,step-opening/2,step-trough/2];
+  const stops = [from];
+  for(let row=Math.floor(from/step); row*step<to; row++){
+    for(const offset of offsets){
+      const u = row*step+offset;
+      if(u>from+1e-8 && u<to-1e-8) stops.push(u);
+    }
+  }
+  stops.push(to);
+  return stops.map(u=>[u,c8Height(u)]);
+}
+
 // Assembled standing seam: one narrow rolled lock per 515 mm panel.
 function falzSection(){return [[0,.030],[.002,.030],[.004,.027],[.005,.008],[.008,.001],[.012,.001]];}
 function falzHeight(u,v,pan='plain'){
@@ -1383,22 +1579,79 @@ function finneraSection(){
     shoulder:.075, foot:.39, notch:.065, notchDepth:.08, scallop:.022,
   };
 }
-function finneraSmooth(a,b,x){
+function profileSmoothstep(a,b,x){
   const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
   return t*t*(3-2*t);
+}
+function shapedCourseHeight(v,{course,face,step,firstStep=0}){
+  const phase = v-firstStep;
+  const row = phase-Math.floor(phase/course)*course;
+  return step*profileSmoothstep(0,face,row)*(1-Math.max(row-face,0)/(course-face));
 }
 function finneraHeight(u,v){
   const f=finneraSection();
   const d=Math.abs(u/f.pitch-Math.round(u/f.pitch));
-  const wave=1-finneraSmooth(f.shoulder,f.foot,d)-f.notchDepth*(1-finneraSmooth(0,f.notch,d));
-  const row=v-Math.floor(v/f.course)*f.course;
-  const step=finneraSmooth(0,f.face,row)*(1-Math.max(row-f.face,0)/(f.course-f.face));
-  return f.wave*wave+f.step*step;
+  const wave=1-profileSmoothstep(f.shoulder,f.foot,d)-f.notchDepth*(1-profileSmoothstep(0,f.notch,d));
+  return f.wave*wave+shapedCourseHeight(v,f);
 }
 function finneraCourseOffset(u){
   const f=finneraSection();
   const d=Math.abs(u/f.pitch-Math.round(u/f.pitch));
-  return -f.scallop*finneraSmooth(f.shoulder,f.foot,d);
+  return -f.scallop*profileSmoothstep(f.shoulder,f.foot,d);
+}
+// Owner-supplied drawing M14.092.01, under the requested label «Андалузия».
+function andaluciaSection(){
+  if(andaluciaSection.cache) return andaluciaSection.cache;
+  // Four waves across the installed 1085 mm width. The drawing also marks a local pitch of 272 mm.
+  const pitch=1.085/4, course=.350, wave=.030, step=.020, firstStep=.025, face=.005, scallop=.033;
+  const crestRadius=.070, footRadius=.018, tangentRadius=crestRadius+footRadius;
+  const waveEnd = Math.sqrt(2*tangentRadius*wave-wave**2);
+  const crestEnd = waveEnd*crestRadius/tangentRadius;
+  return andaluciaSection.cache = {
+    pitch,course,wave,step,firstStep,face,scallop,crestRadius,footRadius,crestEnd,waveEnd
+  };
+}
+function andaluciaWave(u){
+  const a = andaluciaSection();
+  const x = Math.abs(u-Math.round(u/a.pitch)*a.pitch);
+  if(x<=a.crestEnd) return a.wave-a.crestRadius+Math.sqrt(Math.max(0,a.crestRadius**2-x*x));
+  if(x<=a.waveEnd) return a.footRadius-Math.sqrt(Math.max(0,a.footRadius**2-(a.waveEnd-x)**2));
+  return 0;
+}
+function andaluciaHeight(u,v){
+  return andaluciaWave(u)+shapedCourseHeight(v,andaluciaSection());
+}
+function andaluciaCourseOffset(u){
+  const a = andaluciaSection();
+  return a.scallop*andaluciaWave(u)/a.wave;
+}
+// Owner-supplied Adamante drawings: 5 waves across 1125 mm and a 350 mm course.
+function adamanteSection(){
+  if(adamanteSection.cache) return adamanteSection.cache;
+  const pitch=.225, course=.350, wave=.030, step=.030, firstStep=.100, face=.008, scallop=.031;
+  const crestHalf=.085/2, panStart=(pitch-.110)/2;
+  const crownDrop=.008, flank=panStart-crestHalf;
+  const shoulderHeight=wave-crownDrop;
+  const shoulderDrop=2*crownDrop*flank/crestHalf;
+  return adamanteSection.cache = {
+    pitch,course,wave,step,firstStep,face,scallop,crestHalf,panStart,crownDrop,flank,shoulderHeight,shoulderDrop
+  };
+}
+function adamanteWave(u){
+  const a = adamanteSection();
+  const x = Math.abs(u-Math.round(u/a.pitch)*a.pitch);
+  if(x<=a.crestHalf) return a.wave-a.crownDrop*(x/a.crestHalf)**2;
+  if(x>=a.panStart) return 0;
+  // Match the rounded crest's tangent into the steep flank and the flat pan.
+  const t = (x-a.crestHalf)/a.flank;
+  return (1-t)**2*((1+2*t)*a.shoulderHeight-a.shoulderDrop*t);
+}
+function adamanteHeight(u,v){
+  return adamanteWave(u)+shapedCourseHeight(v,adamanteSection());
+}
+function adamanteCourseOffset(u){
+  const a = adamanteSection();
+  return a.scallop*adamanteWave(u)/a.wave;
 }
 /* end tile profile */
 
@@ -1409,6 +1662,8 @@ function roofProfileHeight(u,v,material){
   if(material.prof===0) return tileHeight(u,v);
   if(material.prof===4) return bavariaHeight(u,v);
   if(material.prof===6) return finneraHeight(u,v);
+  if(material.prof===7) return andaluciaHeight(u,v);
+  if(material.prof===8) return adamanteHeight(u,v);
   const d = Math.abs(((u/material.per)%1+1)%1-0.5)*material.per;
   const trapezoid = (top,foot) => Math.max(0,Math.min(1,(foot-d)/(foot-top)));
   if(material.prof===1){
@@ -1422,33 +1677,40 @@ function roofProfileHeight(u,v,material){
 function roofReliefGeometry(s, material, quality='overview'){
   const detailed = quality==='detail';
   const straight = material.prof===1 || material.prof===2 || material.prof===5;
-  const finnera = material.prof===6 ? finneraSection() : null;
+  const [shapedSection,courseOffset] = {
+    6:[finneraSection,finneraCourseOffset],
+    7:[andaluciaSection,andaluciaCourseOffset],
+    8:[adamanteSection,adamanteCourseOffset]
+  }[material.prof] ?? [];
+  const shaped = shapedSection?.();
   // For profiled sheets, slice parallel to the ribs so they stay straight on hips.
-  const alongSlope = straight || finnera ? {uv:s.uv.map(([u,v]) => [v,u])} : null;
+  const alongSlope = straight || shaped ? {uv:s.uv.map(([u,v]) => [v,u])} : null;
   const section = straight ? alongSlope : s;
   const low = Math.min(...section.uv.map(p=>p[1]));
   const high = Math.max(...section.uv.map(p=>p[1]));
   const left = Math.min(...section.uv.map(p=>p[0]));
   const right = Math.max(...section.uv.map(p=>p[0]));
   const heights = new Set(section.uv.map(p=>p[1]));
-  const pitch = straight ? material.per : (finnera?.course ?? 0.35);
-  const face = finnera ? finnera.face/pitch : 0;
+  const pitch = straight ? material.per : (shaped?.course ?? 0.35);
+  const firstStep = shaped?.firstStep ?? 0;
+  const bottomFade = firstStep ? 0.015 : 0.05;
+  const face = shaped ? shaped.face/pitch : 0;
   const fractions = straight
     ? (material.prof===2 ? falzSamples(material.pan).flatMap(x=>[x/pitch,1-x/pitch]) : material.prof===5
       ? falznastilSamples().map(x=>x/pitch)
       : pitch < 0.15 ? [0.175,0.325,0.675,0.825] : [0.225,0.325,0.675,0.775])
     : material.prof===3 ? [0,.016,.5]
     : material.prof===4 ? (detailed ? [0,.01,.02,.03,.045,.06,.09,.15,.27,.47,.72] : [0,.02,.06,.15,.45,.75])
-    : finnera ? (detailed ? [0,face/4,face/2,face*3/4,face,.08,.17,.35,.62,.85] : [0,face/2,face,.17,.5,.85])
+    : shaped ? (detailed ? [0,face/4,face/2,face*3/4,face,.08,.17,.35,.62,.85] : [0,face/2,face,.17,.5,.85])
     : detailed ? [0,.006,.012,.018,.05,.10,.20,.40,.65,.88] : [0,.006,.018,.10,.40,.70];
-  for(let row=Math.floor(low/pitch);row*pitch<high;row++) for(const fraction of fractions){
-    const v=(row+fraction)*pitch;
+  for(let row=Math.floor((low-firstStep)/pitch);firstStep+row*pitch<high;row++) for(const fraction of fractions){
+    const v=firstStep+(row+fraction)*pitch;
     if(v>low && v<high) heights.add(v);
   }
   const rows=[...heights].sort((a,b)=>a-b).filter((v,i,a)=>i===0 || v-a[i-1]>1e-7);
   // Черепица: не больше 32 000 треугольников на скат в общем виде и 96 000 вблизи.
   const budget = detailed ? 96000 : 32000;
-  const samplesPerWave = (detailed ? 12 : 6)*(material.prof===4 || finnera ? 2 : 1);
+  const samplesPerWave = (detailed ? 12 : 6)*(material.prof===4 || shaped ? 2 : 1);
   const columns = straight ? 1 : Math.max(1,Math.min(Math.ceil((right-left)/(material.per/samplesPerWave)),Math.floor(budget/(2*Math.max(1,rows.length-1)))));
   const pos=[],nor=[],su=[],sv=[],meters=[],relief=[],indices=[];
   for(const row of rows){
@@ -1461,12 +1723,12 @@ function roofReliefGeometry(s, material, quality='overview'){
       const [u,v]=straight ? [row,sample] : [sample,row];
       const h=roofProfileHeight(u,v,material);
       let renderV=v;
-      if(finnera){
-        // Bend the course lines downhill into each pan, keeping the cut perimeter fixed.
-        // Keep the unwarped course coordinate for shading so it follows the same bend.
+      if(shaped){
+        // Shape the transverse steps without moving the trimmed slope perimeter.
+        // The unwarped course coordinate keeps shader highlights aligned to the step.
         const [bottom,top]=spanAt(alongSlope,u);
-        const edgeFade=Math.max(0,Math.min(1,Math.min(v-bottom,top-v)/0.05));
-        renderV+=finneraCourseOffset(u)*edgeFade;
+        const edgeFade=Math.max(0,Math.min(1,(v-bottom)/bottomFade,(top-v)/0.05));
+        renderV+=courseOffset(u)*edgeFade;
       }
       relief.push(h);
       pos.push(s.o.x+s.U.x*u+s.V.x*renderV+s.n.x*h,s.o.y+s.U.y*u+s.V.y*renderV+s.n.y*h,s.o.z+s.U.z*u+s.V.z*renderV+s.n.z*h);
@@ -1492,6 +1754,64 @@ function flatGeometry(pts){
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
   g.setAttribute('normal',   new THREE.Float32BufferAttribute(nor,3));
   return g;
+}
+
+function clipSoffit(points, axis, limit, sign){
+  const clipped = [];
+  let previous = points.at(-1);
+  for(const point of points){
+    const start = sign*(previous[axis]-limit), end = sign*(point[axis]-limit);
+    if(start*end<0){
+      clipped.push(previous.clone().lerp(point,start/(start-end)));
+    }
+    if(end>=0) clipped.push(point);
+    previous = point;
+  }
+  return clipped;
+}
+
+function c8SoffitStrips(points, width, length){
+  const middle = clipSoffit(clipSoffit(points,'x',-width/2,1),'x',width/2,-1);
+  // Side strips cover the corners. The front and rear strips start at their inner edges.
+  return [
+    {axis:'z',points:clipSoffit(points,'x',-width/2,-1)},
+    {axis:'z',points:clipSoffit(points,'x',width/2,1)},
+    {axis:'x',points:clipSoffit(middle,'z',-length/2,-1)},
+    {axis:'x',points:clipSoffit(middle,'z',length/2,1)}
+  ].filter(strip=>strip.points.length>=3);
+}
+
+function c8SoffitVertices(points, axis){
+  const coordinates = points.map(point=>point[axis]);
+  const from = Math.min(...coordinates), to = Math.max(...coordinates);
+  if(to-from<1e-8) return [];
+  const bands = c8PanelFace(from,to);
+  const vertices = [];
+  for(let i=1;i<bands.length;i++){
+    const band = clipSoffit(clipSoffit(points,axis,bands[i-1][0],1),axis,bands[i][0],-1);
+    const a = band[0];
+    for(let j=1;j<band.length-1;j++){
+      const b = band[j], c = band[j+1];
+      const area = (b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
+      if(Math.abs(area)<1e-10) continue;
+      // Positive winding in XZ faces down. The folds project below the sloped soffit.
+      for(const point of (area>0 ? [a,b,c] : [a,c,b])){
+        vertices.push(point.x,point.y-0.018-c8Height(point[axis]),point.z);
+      }
+    }
+  }
+  return vertices;
+}
+
+function addC8Soffit(s, width, length){
+  const positions = c8SoffitStrips(s.pts,width,length).flatMap(({points,axis})=>c8SoffitVertices(points,axis));
+  if(!positions.length) return;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry,soffitMat);
+  mesh.receiveShadow = true;
+  house.add(mesh);
 }
 
 function rod(a, b, r, mat, seg=12){
@@ -1574,19 +1894,23 @@ function addSnowGuard(s,v,min,max){
   house.add(supports);
 }
 
-function sheetProfile(profile, a, b, across, material, {endShift = [0, 0], up = Y, group = house, printSize = null} = {}){
+function sheetProfile(profile, a, b, across, material, {endShift = [0, 0], up = Y, group = house, printSize = null, printAlongExtrusion = false} = {}){
   const shape = new THREE.Shape(profile.map(([x,y]) => new THREE.Vector2(x,y)));
   const length = a.distanceTo(b);
   const g = new THREE.ExtrudeGeometry(shape, {depth:length, bevelEnabled:false});
   const position = g.getAttribute('position');
   const uv = g.getAttribute('uv');
-  const printOrigin = printSize ? a.dot(across) : 0;
+  const along = b.clone().sub(a).normalize();
+  const printOrigin = printSize ? a.dot(printAlongExtrusion ? along : across) : 0;
   for(let i=0;i<position.count;i++){
     const x = position.getX(i), z = position.getZ(i);
     position.setZ(i, z + x*endShift[z > length/2 ? 1 : 0]);
-    if(printSize) uv.setXY(i, (printOrigin+x)/printSize.width, (a.y+z)/printSize.height);
+    if(printSize){
+      const u = printAlongExtrusion ? z : x;
+      const v = printAlongExtrusion ? x : z;
+      uv.setXY(i, (printOrigin+u)/printSize.width, (a.y+v)/printSize.height);
+    }
   }
-  const along = b.clone().sub(a).normalize();
   g.applyMatrix4(new THREE.Matrix4().makeBasis(across, up, along).setPosition(a));
   g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, material);
@@ -1641,7 +1965,39 @@ function addRidgeBeads(profile, a, b, across, up){
   house.add(beads);
 }
 
-function addRidgeCap(a, b, slopes){
+function ridgeEaveEnd(type, a, b, eaveHeight){
+  if(type!=='hip' && type!=='pyramid') return null;
+  const lower = a.y<b.y ? a : b;
+  const upper = lower===a ? b : a;
+  return Math.abs(lower.y-eaveHeight)<1e-3 && upper.y>lower.y+1e-3 ? lower : null;
+}
+
+function addRidgeEndCap(profile, joint, across, up, along, tipHeight, tipDistance, rounded){
+  const positions = profile.flatMap(([x,y])=>[x,y,0]);
+  const tip = profile.length;
+  positions.push(0,tipHeight,tipDistance);
+  const indices = [];
+  for(let i=0;i<tip-1;i++){
+    if(tipDistance<0) indices.push(i,i+1,tip);
+    else indices.push(i,tip,i+1);
+  }
+  let geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setIndex(indices);
+  if(!rounded){
+    const folded = geometry.toNonIndexed();
+    geometry.dispose();
+    geometry = folded;
+  }
+  geometry.applyMatrix4(new THREE.Matrix4().makeBasis(across,up,along).setPosition(joint));
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry,trimMat);
+  mesh.name = 'Заглушка конька';
+  mesh.castShadow = mesh.receiveShadow = true;
+  house.add(mesh);
+}
+
+function addRidgeCap(a, b, slopes, eaveEnd){
   const along = b.clone().sub(a).normalize();
   const across = new THREE.Vector3().crossVectors(Y, along).normalize();
   const up = new THREE.Vector3().crossVectors(along, across);
@@ -1697,20 +2053,32 @@ function addRidgeCap(a, b, slopes){
   const thickness = rounded ? 0.002 : 0.008;
   const shell = points => [...points, ...points.slice().reverse().map(([x,y]) =>
     [x-Math.sign(x)*thickness, y-thickness])];
+  const drop = rounded ? 0.005 : 0;
+  const start = a.clone().addScaledVector(Y,-drop);
+  const end = b.clone().addScaledVector(Y,-drop);
+  if(isRidge && eaveEnd){
+    const atStart = eaveEnd===a;
+    const joint = atStart ? start : end;
+    const capLength = rounded ? 0.205 : 0.175;
+    const tipDistance = atStart ? -capLength : capLength;
+    const capOverhang = 0.018;
+    joint.addScaledVector(along,-tipDistance+Math.sign(tipDistance)*capOverhang);
+    const tipHeight = Math.max(left.clearance,right.clearance)-0.026;
+    addRidgeEndCap(profile,joint,across,up,along,tipHeight,tipDistance,rounded);
+    const collarProfile = shell(profile.map(([x,y])=>[1.012*x,y+0.003]));
+    const collarStart = joint.clone().addScaledVector(along,atStart ? 0 : -0.014);
+    sheetProfile(collarProfile,collarStart,collarStart.clone().addScaledVector(along,0.014),across,trimMat,{up});
+  }
+  sheetProfile(shell(profile), start, end, across, trimMat, {up});
   if(rounded){
-    const drop = 0.005;
-    const start = a.clone().addScaledVector(Y,-drop);
-    const end = b.clone().addScaledVector(Y,-drop);
-    sheetProfile(shell(profile), start, end, across, trimMat, {up});
     addRidgeBeads(profile, start, end, across, up);
     return;
   }
-  sheetProfile(shell(profile), a, b, across, trimMat, {up});
-  const length = a.distanceTo(b);
+  const length = start.distanceTo(end);
   const sections = Math.ceil(length/2);
   const lap = shell(profile.map(([x,y]) => [x*1.02,y+0.01]));
   for(let i=1;i<sections;i++){
-    const point = a.clone().lerp(b, i/sections);
+    const point = start.clone().lerp(end, i/sections);
     sheetProfile(lap, point, point.clone().addScaledVector(along, 0.035), across, trimMat, {up});
   }
 }
@@ -1901,7 +2269,7 @@ const roofVents = [];
 let tileQuality='overview';
 let needsRender=true;
 // Черепичные профили имеют два уровня сетки, профнастил и фальц от него не зависят.
-const qualityDependent = () => [0,3,4,6].includes(MATS[S.mat].prof);
+const qualityDependent = () => [0,3,4,6,7,8].includes(MATS[S.mat].prof);
 function refreshRoofDetail(preferred){
   const ratio=camera.position.distanceTo(controls.target)/Math.max(S.W,S.L);
   const next=preferred || (ratio<1.4 ? 'detail' : ratio>2 ? 'overview' : tileQuality);
@@ -2024,9 +2392,17 @@ function buildFence(){
     for(const y of [bottom+0.18,top-0.18]){
       box(fenceMetalMat,at(0,y,-0.047),width,0.055,0.072,tan);
     }
-    if(S.fence === 'corrugated' || S.fence === 'falznastil'){
+    if(S.fence === 'eurobrus'){
+      const front = eurobrusPanelFace(panelHeight);
+      const back = front.slice().reverse().map(([y,z])=>[y,z-0.002]);
+      sheetProfile([...front,...back],at(-width/2,bottom),at(width/2,bottom),Y,fencePanelMat,
+        {up:out,group:fenceGroup,printSize:fencePrintSize,printAlongExtrusion:true});
+    } else if(S.fence === 'corrugated' || S.fence === 'falznastil' || S.fence === 'c8'){
       const front = [];
-      if(S.fence === 'falznastil'){
+      if(S.fence === 'c8'){
+        const from = at(-width/2,bottom).dot(tan);
+        for(const [x,height] of c8PanelFace(from,from+width)) front.push([x-from,-height]);
+      } else if(S.fence === 'falznastil'){
         for(const [x,height] of falznastilPanelFace(width)) front.push([x,-height]);
       } else {
         const cells = Math.ceil(width/0.12), pitch = width/cells;
@@ -2037,7 +2413,8 @@ function buildFence(){
         }
         front.push([width,0]);
       }
-      const back = front.slice().reverse().map(([x,z])=>[x,z+0.012]);
+      const thickness = S.fence === 'c8' ? 0.002 : 0.012;
+      const back = front.slice().reverse().map(([x,z])=>[x,z+thickness]);
       sheetProfile([...front,...back],at(-width/2,bottom),at(-width/2,top),tan,fencePanelMat,
         {up:out.clone().negate(),group:fenceGroup,printSize:fencePrintSize});
     } else if(S.fence === 'picket'){
@@ -2434,6 +2811,7 @@ function build(){
     const s = slopeGeometry(pts);
     kit.area += s.area;
     addRoofSurface(s);
+    if(S.soffit === 'c8') addC8Soffit(s,W,L);
     infos.push(s);
     for(let i=0;i<s.pts.length;i++){
       const k = key(s.pts[i], s.pts[(i+1)%s.pts.length]);
@@ -2472,7 +2850,7 @@ function build(){
   // Коньковые и переходные планки повторяют наклон прилегающих скатов.
   for(const [a,b] of M.ridges){
     kit.ridge += a.distanceTo(b);
-    addRidgeCap(a,b,edgeSlopes.get(key(a,b)));
+    addRidgeCap(a,b,edgeSlopes.get(key(a,b)),ridgeEaveEnd(S.type,a,b,M.y0));
   }
 
   if(S.gutter){
@@ -2718,6 +3096,9 @@ segment(document.getElementById('falz-pan'), [['plain','Гладкая'],['ribs'
 segment(document.getElementById('coats'), Object.entries(COATS).map(([k,v]) => [k, v.name]), 'coat', applyLook);
 segment(document.getElementById('frames'), FRAMES.map((f,i) => [i, f[1]]), 'frames', applyLook);
 const fenceOptions = document.getElementById('fence-options');
+const fencePatterns = document.getElementById('fence-patterns');
+document.documentElement.style.setProperty('--oak-color',EUROBRUS_OAK);
+document.documentElement.style.setProperty('--c8-preview',c8Preview(C8_BROWN));
 fenceOptions.hidden = S.fence === 'none';
 segment(document.getElementById('fence-styles'), FENCE_STYLES, 'fence', ()=>{
   const enabled = S.fence !== 'none';
@@ -2727,11 +3108,14 @@ segment(document.getElementById('fence-styles'), FENCE_STYLES, 'fence', ()=>{
   build();
   if(reframe) setView('overview');
 }, (id,label) => id==='none' ? label : `<span class="fence-sample fence-sample--${id}" aria-hidden="true"></span><span>${label}</span>`);
-segment(document.getElementById('fence-patterns'), FENCE_PATTERNS, 'fencePattern', ()=>{
+segment(fencePatterns, FENCE_PATTERNS, 'fencePattern', ()=>{
   if(fenceTextures.get(S.fencePattern)?.failed) fenceTextures.delete(S.fencePattern);
   updateFencePattern();
-}, (id,label) => id==='solid' ? label :
-  `<span class="fence-sample" style="background: url('${fenceTextureUrl(id)}') center / cover" aria-hidden="true"></span><span>${label}</span>`);
+}, (id,label) => {
+  if(id==='solid') return label;
+  if(id==='golden-oak') return `<span class="fence-sample fence-sample--oak" aria-hidden="true"></span><span>${label}</span>`;
+  return `<span class="fence-sample" style="background: url('${fenceTextureUrl(id)}') center / cover" aria-hidden="true"></span><span>${label}</span>`;
+});
 segment(document.getElementById('fence-posts'), [['metal','Металлические'],['stone','Каменные']], 'fencePost', build);
 
 const bayButtons = document.getElementById('bay-faces');
@@ -2791,8 +3175,17 @@ function facadePreview([kind,color]){
     case 5: return `repeating-linear-gradient(0deg, #0006 0 1px, transparent 1px 12px), repeating-linear-gradient(90deg, #0006 0 1px, transparent 1px 24px), ${color}`;
     case 6:
     case 7: return brickFacadePreview(kind===7,color);
+    case 8: return eurobrusPreview();
+    case 11: return c8Preview(color);
     default: return color;
   }
+}
+function eurobrusPreview(){
+  return `repeating-linear-gradient(0deg,#42200b88 0 1px,#fff0cf44 2px,transparent 4px 11px),
+    repeating-linear-gradient(1deg,transparent 0 2px,#7b4a1f33 3px 4px,transparent 5px 7px), ${EUROBRUS_OAK}`;
+}
+function c8Preview(color){
+  return `repeating-linear-gradient(90deg, #0003 0 5px, #0001 5px 6px, #fff2 6px 11px, #fff4 11px 12px), ${color}`;
 }
 swatches(document.getElementById('rals'), RAL, 'ral', r => r[2], r => `RAL ${r[0]} — ${r[1]}`);
 swatches(document.getElementById('fence-colors'), RAL, 'fenceRal', r => r[2], r => `RAL ${r[0]} — ${r[1]}`);
@@ -2937,6 +3330,7 @@ function updateSlopeControls(slopes,eaveHeight){
 }
 
 segment(document.getElementById('ridge-style'), [['round','Полукруглый'],['rect','Прямоугольный']], 'ridgeStyle', build);
+segment(document.getElementById('soffit'), [['none','Без подшивки'],['c8','Профнастил С8']], 'soffit', build);
 segment(document.getElementById('gutcol'), GUTTER.map(g => [g[0], g[1]]), 'gutCol', applyLook);
 
 const hourEl = document.getElementById('hour'), hourV = document.getElementById('hourv');

@@ -7,7 +7,7 @@ function load(){
  const start=html.indexOf('/* configuration helpers */');
  assert.ok(start>=0,'configuration helpers must exist');
  const code=html.slice(start,html.indexOf('/* end configuration helpers */',start));
- const facadeStart=html.indexOf('const FACADE =');
+ const facadeStart=html.indexOf('const EUROBRUS_OAK =');
  const facadeCode=html.slice(facadeStart,html.indexOf('const PLINTH',facadeStart));
  const context=vm.createContext({});
  vm.runInContext(facadeCode+code+';globalThis.api={encodeConfiguration,decodeConfiguration,facades:FACADE};',context);
@@ -44,7 +44,7 @@ test('skylight positions accept only supported window keys and finite coordinate
 
 test('both new and original roofing profile links retain their profile',()=>{
  const api=load();
- for(const mat of ['tile','cascade','bavaria','finnera','c21','prof','falz','falznastil']){
+ for(const mat of ['tile','cascade','bavaria','finnera','andalucia','adamante','c21','prof','falz','falznastil']){
   assert.equal(api.decodeConfiguration(api.encodeConfiguration({mat},null)).state.mat,mat);
  }
 });
@@ -52,9 +52,9 @@ test('both new and original roofing profile links retain their profile',()=>{
 test('facade links retain the palette indexes and discard invalid selections',()=>{
  const api=load();
  const indexFromLink=facade=>api.decodeConfiguration(api.encodeConfiguration({facade},null)).state.facade;
- for(const facade of [0,9,10,13,15,17,18,19,20]) assert.equal(indexFromLink(facade),facade);
+ for(const facade of [0,9,10,13,15,17,18,19,20,21,22]) assert.equal(indexFromLink(facade),facade);
  assert.equal(api.facades[9][2],'Серый камень');
- assert.deepEqual(Array.from(api.facades.slice(10),([kind])=>kind),[0,1,2,3,3,4,4,5,5,6,7]);
+ assert.deepEqual(Array.from(api.facades.slice(10),([kind])=>kind),[0,1,2,3,3,4,4,5,5,6,7,8,11]);
  for(const invalid of [-1,1.5,api.facades.length,'10']) assert.equal(indexFromLink(invalid),undefined);
 });
 
@@ -93,7 +93,7 @@ test('per-slope counts and vent positions survive shared links',()=>{
 
 test('fence and both bay settings survive shared links',()=>{
  const api=load();
- for(const fence of ['none','corrugated','falznastil','picket','siding','louver']) for(const fencePost of ['metal','stone']){
+ for(const fence of ['none','corrugated','c8','falznastil','picket','siding','eurobrus','louver']) for(const fencePost of ['metal','stone']){
   const state={fence,fencePost,fenceRal:'6005',bayFaces:['front','left'],slopeDormers:[0,3]};
   const decoded=api.decodeConfiguration(api.encodeConfiguration(state,null)).state;
   assert.deepEqual(JSON.parse(JSON.stringify(decoded)),state);
@@ -117,11 +117,34 @@ test('fence height survives shared links on the supported slider steps',()=>{
  assert.equal(readHeight({fence:'picket'}),undefined);
 });
 
+test('Eurobrus links migrate their old finish into the shared fence palette',()=>{
+ const api=load();
+ assert.equal(api.facades[21][2],'Сайдинг Евробрус, золотой дуб');
+ const read=state=>JSON.parse(JSON.stringify(api.decodeConfiguration(api.encodeConfiguration(state,null)).state));
+ for(const [eurobrusFinish,fencePattern] of [['oak','golden-oak'],['ral','solid']]){
+  const state={facade:21,fence:'eurobrus',fenceRal:'8017'};
+  assert.deepEqual(read({...state,eurobrusFinish,fencePattern:'01-green-grass'}),{...state,fencePattern});
+ }
+ assert.deepEqual(read({fence:'eurobrus',eurobrusFinish:'invalid'}),{fence:'eurobrus'});
+ assert.deepEqual(read({fence:'siding',eurobrusFinish:'oak',fencePattern:'01-green-grass'}),{fence:'siding',fencePattern:'01-green-grass'});
+});
+
+test('C8 facade, fence and soffit survive shared links independently',()=>{
+ const api=load();
+ assert.equal(api.facades[22][2],'Профнастил С8, коричневый');
+ for(const state of [{facade:22},{fence:'c8',fenceRal:'8017'},{soffit:'c8'},{facade:22,fence:'c8',soffit:'c8'}]){
+  assert.deepEqual(JSON.parse(JSON.stringify(api.decodeConfiguration(api.encodeConfiguration(state,null)).state)),state);
+ }
+ assert.equal(api.decodeConfiguration(api.encodeConfiguration({soffit:'unknown'})).state.soffit,undefined);
+});
+
 test('fence prints survive shared links and old links retain their solid-color default',()=>{
  const api=load();
  const readPattern = state => api.decodeConfiguration(api.encodeConfiguration(state,null)).state.fencePattern;
- for(const fencePattern of ['solid','01-green-grass']){
-  assert.equal(readPattern({fence:'corrugated',fencePattern}),fencePattern);
+ for(const fencePattern of ['solid','01-green-grass','golden-oak']){
+  for(const fence of ['corrugated','c8','falznastil','picket','siding','eurobrus','louver']){
+   assert.equal(readPattern({fence,fencePattern}),fencePattern);
+  }
  }
  assert.equal(readPattern({fence:'corrugated'}),undefined);
  for(const fencePattern of ['02-weathered-print','03-silver-slate','04-beige-stone','unknown']){
