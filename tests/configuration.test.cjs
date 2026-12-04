@@ -153,12 +153,12 @@ test('fence prints survive shared links and old links retain their solid-color d
  }
 });
 
-test('Rooftop Бархат uses RAL 8004 in saved links',()=>{
+test('Rooftop Бархат retains its five RAL colors and falls back to RAL 8004',()=>{
  const api=load();
- for(const ral of ['8004','7024',undefined]){
+ for(const ral of ['8004','8017','7024','8019','9005','9003',undefined]){
   const state={coat:'rooftopBarhat',ral};
   const decoded=api.decodeConfiguration(api.encodeConfiguration(state,null));
   assert.equal(decoded.state.coat,'rooftopBarhat');
-  assert.equal(decoded.state.ral,'8004');
+  assert.equal(decoded.state.ral,ral===undefined || ral==='9003' ? '8004' : ral);
  }
 });

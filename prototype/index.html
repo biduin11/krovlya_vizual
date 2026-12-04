@@ -522,7 +522,7 @@ const COATS = {
   gloss:{ name:'Глянец',  r:0.27, m:0.16 },
   pural:{ name:'Пурал',   r:0.46, m:0.10 },
   matt: { name:'Матовый', r:0.91, m:0.05, grainScale:1 },
-  rooftopBarhat: { name:'Rooftop Бархат', r:0.66, m:0.06, grainScale:2.2, ral:'8004' },
+  rooftopBarhat: { name:'Rooftop Бархат', r:0.66, m:0.06, grainScale:2.2, rals:['8004','8017','7024','8019','9005'] },
 };
 const RAL = [
   ['3005','Винно-красный','#5E2129'],['3009','Оксидно-красный','#642424'],['3011','Коричнево-красный','#781F19'],
@@ -600,8 +600,8 @@ function decodeConfiguration(encoded){
       }
       if(['trims','snow','gutter','trees'].includes(key) && typeof value === 'boolean') state[key]=value;
     }
-    const fixedRal = COATS[state.coat]?.ral;
-    if(fixedRal) state.ral = fixedRal;
+    const coatingRals = COATS[state.coat]?.rals;
+    if(coatingRals && !coatingRals.includes(state.ral)) state.ral = coatingRals[0];
     if(state.fence==='eurobrus'){
       // Earlier links stored a separate finish that overrode the shared pattern.
       if(data.state.eurobrusFinish==='oak') state.fencePattern='golden-oak';
@@ -2992,16 +2992,16 @@ function updateStats(pitchText){
   document.getElementById('stats').innerHTML =
     `<b>${typ.name}</b>` +
     `<span>${typ.n} ${typ.n===1 ? 'скат' : 'ската'} · ${pitchText}</span>` +
-    `<span class="scene-profile">${MATS[S.mat].name}${coat.ral ? ' · '+coat.name : ''}, RAL ${S.ral}</span>`;
+    `<span class="scene-profile">${MATS[S.mat].name}${coat.rals ? ' · '+coat.name : ''}, RAL ${S.ral}</span>`;
 }
 
 /* ================= внешний вид ================= */
 function applyLook(){
   const c = COATS[S.coat];
-  if(c.ral) S.ral = c.ral;
+  if(c.rals && !c.rals.includes(S.ral)) S.ral = c.rals[0];
   for(const button of document.getElementById('rals').children){
     const selected = button.dataset.ral === S.ral;
-    button.hidden = Boolean(c.ral && !selected);
+    button.hidden = Boolean(c.rals && !c.rals.includes(button.dataset.ral));
     button.classList.toggle('on',selected);
     button.setAttribute('aria-pressed',String(selected));
   }
