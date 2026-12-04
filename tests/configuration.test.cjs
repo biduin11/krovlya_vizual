@@ -10,7 +10,8 @@ function load(){
  const facadeStart=html.indexOf('const EUROBRUS_OAK =');
  const facadeCode=html.slice(facadeStart,html.indexOf('const PLINTH',facadeStart));
  const context=vm.createContext({});
- vm.runInContext(facadeCode+code+';globalThis.api={encodeConfiguration,decodeConfiguration,facades:FACADE};',context);
+ const coats=html.slice(html.indexOf('const COATS ='),html.indexOf('const RAL ='));
+ vm.runInContext(coats+facadeCode+code+';globalThis.api={encodeConfiguration,decodeConfiguration,facades:FACADE};',context);
  return context.api;
 }
 test('configuration round trips all options and camera',()=>{
@@ -149,5 +150,15 @@ test('fence prints survive shared links and old links retain their solid-color d
  assert.equal(readPattern({fence:'corrugated'}),undefined);
  for(const fencePattern of ['02-weathered-print','03-silver-slate','04-beige-stone','unknown']){
   assert.equal(readPattern({fence:'corrugated',fencePattern}),undefined);
+ }
+});
+
+test('Rooftop Бархат uses RAL 8004 in saved links',()=>{
+ const api=load();
+ for(const ral of ['8004','7024',undefined]){
+  const state={coat:'rooftopBarhat',ral};
+  const decoded=api.decodeConfiguration(api.encodeConfiguration(state,null));
+  assert.equal(decoded.state.coat,'rooftopBarhat');
+  assert.equal(decoded.state.ral,'8004');
  }
 });
