@@ -45,7 +45,7 @@ test('skylight positions accept only supported window keys and finite coordinate
 
 test('both new and original roofing profile links retain their profile',()=>{
  const api=load();
- for(const mat of ['tile','cascade','bavaria','finnera','andalucia','adamante','c21','prof','falz','falznastil']){
+ for(const mat of ['tile','cascade','bavaria','finnera','andalucia','adamante','c21','prof','falz','falznastil','genoaCannoli','genevaCoffee','genevaRaisin']){
   assert.equal(api.decodeConfiguration(api.encodeConfiguration({mat},null)).state.mat,mat);
  }
 });

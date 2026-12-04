@@ -419,10 +419,13 @@
               <h3 id="falz-pan-heading">Полка фальцевой панели</h3>
               <div class="seg" id="falz-pan" role="group" aria-labelledby="falz-pan-heading"></div>
             </div>
-            <h3 id="coats-heading">Покрытие</h3>
-            <div class="seg" id="coats" role="group" aria-labelledby="coats-heading"></div>
+            <div id="roof-coating">
+              <h3 id="coats-heading">Покрытие</h3>
+              <div class="seg" id="coats" role="group" aria-labelledby="coats-heading"></div>
+            </div>
+            <div id="shingle-finish" class="hint" hidden>Döcke Premium · базальтовая посыпка</div>
           </section>
-          <section aria-labelledby="roof-color-heading">
+          <section id="roof-color" aria-labelledby="roof-color-heading">
             <h2 id="roof-color-heading">Цвет кровли <span id="ralname"></span></h2>
             <div class="sw" id="rals" role="group" aria-label="Цвет кровли RAL"></div>
           </section>
@@ -517,6 +520,9 @@ const MATS = {
   prof:   { name:'НС35',      prof:1, per:0.200, height:0.035 },
   falz:   { name:'Фальц',     prof:2, per:0.515, height:0.030 },
   falznastil:{ name:'Фальцнастил', prof:5, per:falznastilPitch(), height:0.030 },
+  genoaCannoli:{ name:'Генуя · Канноли', prof:9, per:1.0, height:0.0031, shingleColor:'#555351' },
+  genevaCoffee:{ name:'Женева · Кофе', prof:10, per:0.25, height:0.0031, shingleColor:'#806853' },
+  genevaRaisin:{ name:'Женева · Изюм', prof:10, per:0.25, height:0.0031, shingleColor:'#615956' },
 };
 const COATS = {
   gloss:{ name:'Глянец',  r:0.27, m:0.16 },
@@ -586,7 +592,7 @@ function decodeConfiguration(encoded){
     const data = JSON.parse(decodeURIComponent(encoded));
     if(!data || data.v !== 1 || !data.state || typeof data.state !== 'object' || Array.isArray(data.state)) return null;
     const state = {};
-    const enums = {type:['shed','gable','hip','pyramid','gambrel'],mat:['tile','cascade','bavaria','finnera','andalucia','adamante','c21','prof','falz','falznastil'],coat:Object.keys(COATS),ridgeStyle:['round','rect'],falzPan:['plain','ribs','narrow','wide'],ral:['3005','3009','3011','8017','8019','8004','6005','6020','5005','7024','7004','9005','1014','9003'],gutCol:['roof','9003','8017','7024'],
+    const enums = {type:['shed','gable','hip','pyramid','gambrel'],mat:['tile','cascade','bavaria','finnera','andalucia','adamante','c21','prof','falz','falznastil','genoaCannoli','genevaCoffee','genevaRaisin'],coat:Object.keys(COATS),ridgeStyle:['round','rect'],falzPan:['plain','ribs','narrow','wide'],ral:['3005','3009','3011','8017','8019','8004','6005','6020','5005','7024','7004','9005','1014','9003'],gutCol:['roof','9003','8017','7024'],
       soffit:['none','c8'],fence:['none','corrugated','c8','falznastil','picket','siding','eurobrus','louver'],fencePost:['metal','stone']};
     enums.fenceRal = enums.ral;
     enums.fencePattern = FENCE_PATTERNS.map(([id]) => id);
@@ -945,6 +951,26 @@ float hFalznastil(vec2 p){
   ${FALZNASTIL.map(([x,h],i,a)=>i===0 ? '' : `if(d>=${a[i-1][0].toFixed(5)} && d<=${x.toFixed(5)}) height=mix(${a[i-1][1].toFixed(5)},${h.toFixed(5)},clamp((d-${a[i-1][0].toFixed(5)})/${(x-a[i-1][0]).toFixed(5)},0.0,1.0));`).join('\n')}
   return height;
 }
+bool shingleProfile(){ return uProfile==9 || uProfile==10; }
+// Signed distance to the lower edge and distance to the nearest side joint.
+vec2 shingleEdges(vec2 p){
+  float course=0.15;
+  float row=floor(p.y/course);
+  float lower=p.y-row*course;
+  if(uProfile==9){
+    float x=fract(p.x/uPer+row*0.381966);
+    float joint=min(min(x,1.0-x),min(abs(x-0.18),min(abs(x-0.44),abs(x-0.77))));
+    return vec2(lower,joint*uPer);
+  }
+  float x=abs(fract(p.x/uPer+row*0.5)-0.5)*uPer;
+  float corner=smoothstep(uPer*0.27,uPer*0.5,x)*0.024;
+  return vec2(lower-corner,uPer*0.5-x);
+}
+float hShingle(vec2 p){
+  vec2 edge=shingleEdges(p);
+  float gap=uProfile==9 ? 0.002 : 0.008;
+  return uHeight*smoothstep(-0.002,0.004,edge.x)*smoothstep(gap,gap+0.003,edge.y);
+}
 float hgt(vec2 p){
   float height=0.0;
   if(uProfile==0) height=hTile(p);
@@ -955,6 +981,7 @@ float hgt(vec2 p){
   else if(uProfile==6) height=hFinnera(p);
   else if(uProfile==7) height=hAndalucia(p);
   else if(uProfile==8) height=hAdamante(p);
+  else if(shingleProfile()) height=hShingle(p);
   else height=hFalz(p);
   return height;
 }
@@ -1051,7 +1078,17 @@ roofMat.onBeforeCompile = (sh) => {
       vec2 coatingFootprint = fwidth(vM);
       vec3 coatingGrain = uCoatingGrainScale>0.0 ? coatingTexture(vM,coatingFootprint) : vec3(0.0);
       diffuseColor.rgb *= 1.0+coatingGrain.x;
-      if(uProfile==3){
+      if(shingleProfile()){
+        vec2 edge=shingleEdges(vM);
+        float detail=1.0-smoothstep(0.012,0.065,max(coatingFootprint.x,coatingFootprint.y));
+        float gap=uProfile==9 ? 0.002 : 0.008;
+        float seam=(1.0-smoothstep(-0.002,0.009+coatingFootprint.y,edge.x));
+        seam=max(seam,1.0-smoothstep(gap,gap+0.004+coatingFootprint.x,edge.y));
+        float shadow=1.0-smoothstep(0.0,0.050,edge.x);
+        float granules=(vnoise(vM*240.0)-0.5)*(1.0-smoothstep(0.001,0.004,max(coatingFootprint.x,coatingFootprint.y)));
+        float mottling=vnoise(vM*11.0+vec2(4.0,8.0))-0.5;
+        diffuseColor.rgb *= 1.0-detail*(0.39*seam+0.16*shadow)+0.60*granules+0.32*mottling;
+      } else if(uProfile==3){
         float pixel=fwidth(vM.x);
         float groove=1.0-smoothstep(0.0008,0.0022+pixel*0.5,cascadeGrooveDistance(vM.x));
         float grooveFade=1.0-smoothstep(0.002,0.008,pixel);
@@ -1123,7 +1160,7 @@ roofMat.onBeforeCompile = (sh) => {
       }
     `);
 };
-roofMat.customProgramCacheKey = () => 'roof-profile-v36-coating-grain';
+roofMat.customProgramCacheKey = () => 'roof-profile-v37-shingles';
 // A continuous backing closes the silhouette and casts the roof's shadow.
 const roofBackingMat = new THREE.MeshStandardMaterial({
   color:'#45322E', side:THREE.DoubleSide, roughness:0.58, metalness:0.1, envMapIntensity:0.18
@@ -1660,6 +1697,7 @@ function adamanteCourseOffset(u){
 
 // Match the GLSL profiles so highlights follow the displaced surface.
 function roofProfileHeight(u,v,material){
+  if(material.shingleColor) return material.height;
   if(material.prof===2) return falzHeight(u,v,material.pan);
   if(material.prof===5) return falznastilHeight(u,v);
   if(material.prof===0) return tileHeight(u,v);
@@ -1706,7 +1744,7 @@ function roofReliefGeometry(s, material, quality='overview'){
     : material.prof===4 ? (detailed ? [0,.01,.02,.03,.045,.06,.09,.15,.27,.47,.72] : [0,.02,.06,.15,.45,.75])
     : shaped ? (detailed ? [0,face/4,face/2,face*3/4,face,.08,.17,.35,.62,.85] : [0,face/2,face,.17,.5,.85])
     : detailed ? [0,.006,.012,.018,.05,.10,.20,.40,.65,.88] : [0,.006,.018,.10,.40,.70];
-  for(let row=Math.floor((low-firstStep)/pitch);firstStep+row*pitch<high;row++) for(const fraction of fractions){
+  for(let row=Math.floor((low-firstStep)/pitch);!material.shingleColor && firstStep+row*pitch<high;row++) for(const fraction of fractions){
     const v=firstStep+(row+fraction)*pitch;
     if(v>low && v<high) heights.add(v);
   }
@@ -1714,7 +1752,7 @@ function roofReliefGeometry(s, material, quality='overview'){
   // Черепица: не больше 32 000 треугольников на скат в общем виде и 96 000 вблизи.
   const budget = detailed ? 96000 : 32000;
   const samplesPerWave = (detailed ? 12 : 6)*(material.prof===4 || shaped ? 2 : 1);
-  const columns = straight ? 1 : Math.max(1,Math.min(Math.ceil((right-left)/(material.per/samplesPerWave)),Math.floor(budget/(2*Math.max(1,rows.length-1)))));
+  const columns = straight || material.shingleColor ? 1 : Math.max(1,Math.min(Math.ceil((right-left)/(material.per/samplesPerWave)),Math.floor(budget/(2*Math.max(1,rows.length-1)))));
   const pos=[],nor=[],su=[],sv=[],meters=[],relief=[],indices=[];
   for(const row of rows){
     const [lo,hi]=spanAt(section,row);
@@ -2992,11 +3030,12 @@ function updateStats(pitchText){
   document.getElementById('stats').innerHTML =
     `<b>${typ.name}</b>` +
     `<span>${typ.n} ${typ.n===1 ? 'скат' : 'ската'} · ${pitchText}</span>` +
-    `<span class="scene-profile">${MATS[S.mat].name}${coat.rals ? ' · '+coat.name : ''}, RAL ${S.ral}</span>`;
+    `<span class="scene-profile">${MATS[S.mat].name}${MATS[S.mat].shingleColor ? '' : `${coat.rals ? ' · '+coat.name : ''}, RAL ${S.ral}`}</span>`;
 }
 
 /* ================= внешний вид ================= */
 function applyLook(){
+  const shingleColor = MATS[S.mat].shingleColor;
   const c = COATS[S.coat];
   if(c.rals && !c.rals.includes(S.ral)) S.ral = c.rals[0];
   for(const button of document.getElementById('rals').children){
@@ -3006,6 +3045,9 @@ function applyLook(){
     button.setAttribute('aria-pressed',String(selected));
   }
   document.getElementById('falz-options').hidden = S.mat!=='falz';
+  document.getElementById('roof-coating').hidden = Boolean(shingleColor);
+  document.getElementById('roof-color').hidden = Boolean(shingleColor);
+  document.getElementById('shingle-finish').hidden = !shingleColor;
   needsRender=true;
   for(const {mesh,s} of roofSurfaceMeshes){
     if(mesh.userData.roofProfile!==S.mat || (S.mat==='falz' && mesh.userData.roofPan!==S.falzPan)){
@@ -3020,20 +3062,23 @@ function applyLook(){
   for(const skylight of skylightMeshes) placeSkylight(skylight);
   updateStats(roofModel().pitchText);
   const r = RAL.find(r => r[0] === S.ral);
-  roofMat.color.set(r[2]); trimMat.color.set(r[2]); roofBackingMat.color.set(r[2]);
+  const roofColor = shingleColor ?? r[2];
+  roofMat.color.set(roofColor);
+  trimMat.color.set(roofColor);
+  roofBackingMat.color.set(roofColor);
   const fenceColor = RAL.find(color=>color[0]===S.fenceRal);
   fenceMetalMat.color.set(fenceColor[2]);
   updateFencePattern();
   document.getElementById('fence-ral-name').textContent = `RAL ${fenceColor[0]} · ${fenceColor[1]}`;
-  roofMat.roughness = trimMat.roughness = c.r;
-  roofMat.clearcoat = S.coat === 'gloss' ? .38 : (S.coat === 'pural' ? .16 : 0);
+  roofMat.roughness = trimMat.roughness = shingleColor ? .96 : c.r;
+  roofMat.clearcoat = shingleColor ? 0 : S.coat === 'gloss' ? .38 : (S.coat === 'pural' ? .16 : 0);
   roofMat.clearcoatRoughness = S.coat === 'gloss' ? .2 : .5;
-  roofMat.metalness = trimMat.metalness = c.m;
+  roofMat.metalness = trimMat.metalness = shingleColor ? 0 : c.m;
   U.uProfile.value = MATS[S.mat].prof;
   U.uFalzPan.value = ['plain','ribs','narrow','wide'].indexOf(S.falzPan);
   U.uPer.value = MATS[S.mat].per;
   U.uHeight.value = MATS[S.mat].height;
-  U.uCoatingGrainScale.value = c.grainScale ?? 0;
+  U.uCoatingGrainScale.value = shingleColor ? 1 : (c.grainScale ?? 0);
   document.getElementById('ralname').textContent = `RAL ${r[0]} · ${r[1]}`;
   const f = FACADE[S.facade];
   WU.uKind.value = f[0]; wallMat.color.set(f[1]);
@@ -3042,7 +3087,7 @@ function applyLook(){
   document.getElementById('plname').textContent = PLINTH[S.plinth][1];
   frameMat.color.set(FRAMES[S.frames][0]);
   const gc = GUTTER.find(g => g[0] === S.gutCol);
-  gutterMat.color.set(gc[2] || r[2]);
+  gutterMat.color.set(gc[2] || roofColor);
   gutterMat.roughness = c.r; gutterMat.metalness = c.m;
   doorMat.color.set(S.frames === 2 ? '#6e4527' : (S.frames === 1 ? '#2f3236' : '#5a4232'));
 }
@@ -3609,14 +3654,16 @@ exportButton.onclick=()=>{
     ctx.fillStyle='#1d232b';ctx.font='24px system-ui';
     const caption=`${TYPES.find(t=>t.id===S.type).name} · ${MATS[S.mat].name}`;
     ctx.fillText(caption,20,canvas.height+36,output.width-40);
-    ctx.font='20px system-ui';ctx.fillText(`${COATS[S.coat].name} · RAL ${S.ral}`,20,canvas.height+72,output.width-40);
+    const shingle = Boolean(MATS[S.mat].shingleColor);
+    const finish = shingle ? 'Döcke Premium · базальтовая посыпка' : `${COATS[S.coat].name} · RAL ${S.ral}`;
+    ctx.font='20px system-ui';ctx.fillText(finish,20,canvas.height+72,output.width-40);
     output.toBlob(blob=>{
       if(!blob){
         if(version===actionVersion) actionStatus.textContent='Не удалось создать PNG. Попробуйте ещё раз.';
         return;
       }
       const url=URL.createObjectURL(blob),a=document.createElement('a');
-      a.href=url;a.download=`roof-${S.type}-RAL${S.ral}.png`;document.body.appendChild(a);a.click();a.remove();
+      a.href=url;a.download=`roof-${S.type}-${shingle ? S.mat : `RAL${S.ral}`}.png`;document.body.appendChild(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),10000);
       if(version===actionVersion) actionStatus.textContent='PNG подготовлен к скачиванию.';
     },'image/png');
