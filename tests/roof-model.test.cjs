@@ -150,17 +150,20 @@ test('changing material and RAL updates the scene caption immediately', () => {
   const material = () => ({color:{set(){} }});
   const context = vm.createContext({
     THREE:{Vector3}, roofSurfaceMeshes:[], skylightMeshes:[], needsRender:false,
-    document:{getElementById(id){if(!elements.has(id)) elements.set(id,{});return elements.get(id);}},
+    document:{getElementById(id){if(!elements.has(id)) elements.set(id,{children:[]});return elements.get(id);}},
     roofMat:material(), trimMat:material(), roofBackingMat:material(), wallMat:material(), plinthMat:material(),
     frameMat:material(), fenceMetalMat:material(), gutterMat:material(), doorMat:material(),
     updateFencePattern(){},
-    U:{uProfile:{},uPer:{},uHeight:{},uMatteTexture:{},uFalzPan:{}}, WU:{uKind:{}}
+    U:{uProfile:{},uPer:{},uHeight:{},uCoatingGrainScale:{},uFalzPan:{}}, WU:{uKind:{}}
   });
   const data = html.slice(html.indexOf('const S ='), html.indexOf('/* configuration helpers */'));
   const look = html.slice(html.indexOf('function updateStats('), html.indexOf('/* ================= UI'));
   const profiles = html.slice(html.indexOf('/* tile profile */'), html.indexOf('/* end tile profile */'));
   vm.runInContext(data + modelSource + profiles + look + ";S.mat='falz';S.ral='9003';applyLook();", context);
   assert.match(elements.get('stats').innerHTML, /Фальц, RAL 9003/);
+  vm.runInContext("S.coat='rooftopBarhat';applyLook();", context);
+  assert.match(elements.get('stats').innerHTML, /Rooftop Бархат, RAL 8004/);
+  assert.ok(context.U.uCoatingGrainScale.value > 1);
 });
 
 test('rapid slider changes build once per frame using the latest state', () => {
